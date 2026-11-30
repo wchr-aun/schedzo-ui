@@ -26,6 +26,10 @@
   background: var(--color-surface);
 }
 
+.form > button[type="submit"] {
+  grid-column: 1 / -1;
+}
+
 .form label {
   display: grid;
   gap: 6px;
