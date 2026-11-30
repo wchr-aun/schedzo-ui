@@ -43,8 +43,9 @@ describe("scheduled transfers route", () => {
             status: "pending",
             created_at: "2026-09-01T08:15:00Z",
             executed_at: null,
-            scheduled_for: "2030-10-01T09:30:00Z",
+            scheduled_for: "2030-10-30T09:30:00Z",
             interval: "monthly",
+            month_end_offset: 1,
             type: "deposit",
             amount: 2500,
           },
@@ -65,6 +66,7 @@ describe("scheduled transfers route", () => {
       "2026-09-01T08:15:00Z",
     );
     expect(body.scheduledTransfers[0].executed_at).toBeNull();
+    expect(body.scheduledTransfers[0].month_end_offset).toBe(1);
     expect(body.scheduledTransfers[0]).not.toHaveProperty("account_id");
     expect(body.scheduledTransfers[0]).not.toHaveProperty("pot_id");
     expect(body).toMatchObject({ total: 1, limit: 50, offset: 0 });
@@ -189,15 +191,18 @@ describe("scheduled transfers route", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("creates a scheduled transfer with the authenticated backend", async () => {
+  it.each([undefined, 0] as const)("creates a scheduled transfer with month-end offset %s", async (month_end_offset) => {
+    const datetime = "2030-10-31T09:30:00+00:00";
+    const recurrence = month_end_offset === undefined ? {} : { month_end_offset };
     const createdTransfer = {
       setup_id: "setup_1",
       transfer_id: "transfer_1",
       status: "pending",
       created_at: "2026-09-01T08:15:00Z",
       executed_at: null,
-      scheduled_for: "2030-10-01T09:30:00+01:00",
+      scheduled_for: datetime,
       interval: "monthly",
+      ...recurrence,
       type: "deposit",
       amount: 2500,
     };
@@ -211,8 +216,9 @@ describe("scheduled transfers route", () => {
       ),
     );
     const payload = {
-      datetime: "2030-10-01T09:30:00+01:00",
+      datetime,
       interval: "monthly",
+      ...recurrence,
       type: "deposit",
       amount: 2500,
       pot_id: "pot_456",
@@ -246,6 +252,30 @@ describe("scheduled transfers route", () => {
       }),
     );
   });
+
+  it.each([["weekly", 0], ["monthly", 1], ["monthly", 4], ["monthly", 0.5]])(
+    "rejects an invalid %s schedule with month-end offset %s",
+    async (interval, month_end_offset) => {
+      const response = await POST(
+        new Request("http://localhost", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Origin: "http://localhost" },
+          body: JSON.stringify({
+            datetime: "2030-10-31T09:30:00+00:00",
+            interval,
+            month_end_offset,
+            type: "deposit",
+            amount: 2500,
+            pot_id: "pot_456",
+            account_id: "acc_123",
+          }),
+        }),
+        context,
+      );
+      expect(response.status).toBe(400);
+      expect(fetchMock).not.toHaveBeenCalled();
+    },
+  );
 
   it("rejects invalid schedule data without calling the backend", async () => {
     const response = await POST(

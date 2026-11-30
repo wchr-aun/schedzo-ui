@@ -3,6 +3,7 @@ import { AppError } from "@/lib/errors/app-error";
 import { defaultScheduledTransferStatuses, type ScheduledTransfer } from "@/lib/scheduled-transfers/types";
 import { getEarliestUkDateTime } from "@/lib/scheduled-transfers/date-time";
 import { getScheduledTransfersKey } from "@/lib/scheduled-transfers/keys";
+import { isMonthEndSchedule } from "@/lib/scheduled-transfers/validation";
 import { demoAccounts, demoPotsByAccount, demoEmptyPotIds } from "./fixtures";
 
 const demoStatuses = [...defaultScheduledTransferStatuses, "cancelled"];
@@ -24,7 +25,9 @@ function nextDemoOccurrence(pending: ScheduledTransfer, first: ScheduledTransfer
       date.setUTCDate(1);
       date.setUTCMonth(date.getUTCMonth() + 1);
       const monthEnd = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0));
-      date.setUTCDate(Math.min(requestedDay, monthEnd.getUTCDate()));
+      date.setUTCDate(first.month_end_offset == null
+        ? Math.min(requestedDay, monthEnd.getUTCDate())
+        : monthEnd.getUTCDate() - first.month_end_offset);
     } else {
       date.setUTCDate(date.getUTCDate() + (pending.interval === "weekly" ? 7 : 1));
     }
@@ -139,11 +142,16 @@ export function createDemoClient(
           !("account_id" in payload) || payload.account_id !== accountId || !("pot_id" in payload) || payload.pot_id !== potId) {
           throw new AppError("backend", operation, "invalid_transfer", 400);
         }
+        const monthEndOffset = "month_end_offset" in payload ? payload.month_end_offset : undefined;
+        if (monthEndOffset !== undefined && !isMonthEndSchedule(monthEndOffset, payload.interval, payload.datetime)) {
+          throw new AppError("backend", operation, "invalid_transfer", 400);
+        }
         const id = ++nextId;
         entries.unshift({
           setup_id: `demo_created_setup_${id}`, transfer_id: `demo_created_transfer_${id}`,
           status: "pending", created_at: new Date().toISOString(), executed_at: null,
           scheduled_for: payload.datetime, interval: payload.interval, type: payload.type, amount: payload.amount,
+          month_end_offset: monthEndOffset ?? null,
         });
       } else {
         throw new AppError("backend", operation, "unsupported_demo_request", 400);

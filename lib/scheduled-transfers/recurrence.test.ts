@@ -18,9 +18,15 @@ describe("getTransferRecurrence", () => {
     [31, "31st"],
   ])("describes monthly day %i with its ordinal", (day, frequency) => {
     expect(getTransferRecurrence(`2026-07-${String(day).padStart(2, "0")}T08:00:00Z`, "monthly")).toEqual({
-      frequency,
+      frequency: `${frequency} of month`,
       time: "09:00 UK",
-      isMonthly: true,
+    });
+  });
+
+  it("describes the saved month-end rule independently of the run date", () => {
+    expect(getTransferRecurrence("2030-02-27T09:30:00Z", "monthly", 1)).toEqual({
+      frequency: "Second-to-last day of the month",
+      time: "09:30 UK",
     });
   });
 
@@ -28,7 +34,6 @@ describe("getTransferRecurrence", () => {
     expect(getTransferRecurrence("2026-10-04T23:15:00Z", "weekly")).toEqual({
       frequency: "Every Monday",
       time: "00:15 UK",
-      isMonthly: false,
     });
   });
 
@@ -36,7 +41,6 @@ describe("getTransferRecurrence", () => {
     expect(getTransferRecurrence("2026-12-01T18:05:00Z", "daily")).toEqual({
       frequency: "Everyday",
       time: "18:05 UK",
-      isMonthly: false,
     });
   });
 

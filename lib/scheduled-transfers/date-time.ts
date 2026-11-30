@@ -1,3 +1,5 @@
+import type { MonthEndOffset } from "./types";
+
 const ukDateTimeFormatter = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Europe/London",
   year: "numeric",
@@ -24,18 +26,51 @@ export function getEarliestUkDateTime(date: Date) {
   return formatInUk(nextMinute);
 }
 
-export function getUkDateTime(value: string) {
+export function getUkDateTime(value: string, after?: Date) {
   if (!/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.test(value)) {
     return null;
   }
 
-  for (const offset of ["+00:00", "+01:00"]) {
+  const offsets = after ? ["+01:00", "+00:00"] : ["+00:00", "+01:00"];
+  for (const offset of offsets) {
     const datetime = `${value}:00${offset}`;
     const instant = new Date(datetime);
 
-    if (!Number.isNaN(instant.getTime()) && formatInUk(instant) === value) {
+    if (
+      !Number.isNaN(instant.getTime()) &&
+      (!after || instant > after) &&
+      formatInUk(instant) === value
+    ) {
       return datetime;
     }
+  }
+
+  return null;
+}
+
+export function isMonthEndDate(datetime: string, offset: MonthEndOffset) {
+  const instant = new Date(datetime);
+  if (Number.isNaN(instant.getTime())) return false;
+
+  const [year, month, day] = formatInUk(instant).slice(0, 10).split("-").map(Number);
+  return day === new Date(Date.UTC(year, month, 0)).getUTCDate() - offset;
+}
+
+export function getNextMonthEndUkDateTime(
+  now: Date,
+  time: string,
+  offset: MonthEndOffset,
+) {
+  if (!time) return null;
+
+  const [year, month] = formatInUk(now).slice(0, 7).split("-").map(Number);
+
+  // The current month may have passed and the next may have a spring clock gap.
+  for (let monthsAhead = 0; monthsAhead <= 2; monthsAhead++) {
+    const lastDay = new Date(Date.UTC(year, month + monthsAhead, 0));
+    const date = `${lastDay.toISOString().slice(0, 7)}-${lastDay.getUTCDate() - offset}`;
+    const datetime = getUkDateTime(`${date}T${time}`, now);
+    if (datetime) return datetime;
   }
 
   return null;

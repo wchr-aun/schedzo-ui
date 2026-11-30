@@ -249,6 +249,29 @@ describe("CreateScheduledTransfer", () => {
     );
   });
 
+  it("previews and submits the next second-to-last day in UK time", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date("2030-03-31T08:30:00Z"));
+    fetchMock.mockResolvedValue(response());
+    render(createScheduledTransfer());
+
+    fireEvent.click(screen.getByRole("button", { name: "Schedule a transfer" }));
+    fireEvent.click(screen.getByLabelText("Monthly repeat"));
+    fireEvent.click(screen.getByRole("option", { name: "Second-to-last day" }));
+    fireEvent.change(screen.getByLabelText("UK time"), { target: { value: "09:30" } });
+    fireEvent.change(screen.getByLabelText("Amount (pence)"), { target: { value: "2500" } });
+
+    expect(screen.getByText("29 April 2030 - 09:30 UK")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Create scheduled transfer" }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toMatchObject({
+      datetime: "2030-04-29T09:30:00+01:00",
+      interval: "monthly",
+      month_end_offset: 1,
+    });
+  });
+
   it("allows whole-pence amounts above the pot balance and shows their pound value", async () => {
     fetchMock.mockResolvedValue(response());
     render(createScheduledTransfer());

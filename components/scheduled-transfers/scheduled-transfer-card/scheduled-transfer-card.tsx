@@ -27,7 +27,11 @@ export function ScheduledTransferCard({
   const [now, setNow] = useState<number | null>(null);
   const detailsId = useId();
   const isDeposit = transfer.type === "deposit";
-  const recurrence = getTransferRecurrence(transfer.scheduled_for, transfer.interval);
+  const recurrence = getTransferRecurrence(
+    transfer.scheduled_for,
+    transfer.interval,
+    transfer.month_end_offset,
+  );
   const differingIdSections = getDifferingUuidSections(
     transfer.transfer_id,
     transfer.setup_id,
@@ -71,8 +75,7 @@ export function ScheduledTransferCard({
             <p className={styles.recurrence}>
               {recurrence ? (
                 <>
-                  {recurrence.frequency}
-                  {recurrence.isMonthly ? " of month" : ""} - {recurrence.time}
+                  {recurrence.frequency} - {recurrence.time}
                 </>
               ) : "Schedule unavailable"}
             </p>

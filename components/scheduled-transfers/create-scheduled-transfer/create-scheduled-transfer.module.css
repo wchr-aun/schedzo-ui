@@ -26,6 +26,11 @@
   background: var(--color-surface);
 }
 
+.dateField,
+.form > button[type="submit"] {
+  grid-column: 1 / -1;
+}
+
 .form label {
   display: grid;
   gap: 6px;

@@ -15,6 +15,8 @@ export const defaultScheduledTransferStatuses = [
 export type ScheduledTransferStatus =
   (typeof scheduledTransferStatuses)[number];
 
+export type MonthEndOffset = 0 | 1 | 2 | 3;
+
 export type ScheduledTransfer = {
   setup_id: string;
   transfer_id: string;
@@ -23,6 +25,7 @@ export type ScheduledTransfer = {
   executed_at: string | null;
   scheduled_for: string;
   interval: string;
+  month_end_offset?: MonthEndOffset | null;
   type: string;
   amount: number;
 };

@@ -4,10 +4,11 @@ import { NextResponse } from "next/server";
 import {
   defaultScheduledTransferStatuses,
   scheduledTransferStatuses,
+  type MonthEndOffset,
   type ScheduledTransfer,
   type ScheduledTransferStatus,
 } from "@/lib/scheduled-transfers/types";
-import { isScheduledTransfer } from "@/lib/scheduled-transfers/validation";
+import { isMonthEndSchedule, isScheduledTransfer } from "@/lib/scheduled-transfers/validation";
 import { fetchAuthenticatedBackend, getBackendBaseUrl } from "@/lib/auth/backend-fetch.server";
 import { isSameOriginMutation } from "@/lib/auth/csrf.server";
 
@@ -25,6 +26,7 @@ type RouteContext = {
 type ScheduleTransferRequest = {
   datetime: string;
   interval: (typeof transferIntervals)[number];
+  month_end_offset?: MonthEndOffset;
   type: (typeof transferTypes)[number];
   amount: number;
   pot_id: string;
@@ -42,6 +44,7 @@ const scheduleTransferKeys = [
   "amount",
   "pot_id",
   "account_id",
+  "month_end_offset",
 ] as const;
 
 function isScheduledTransfersResponse(
@@ -163,7 +166,6 @@ function isScheduleTransferRequest(
   const keys = Object.keys(value);
 
   return (
-    keys.length === scheduleTransferKeys.length &&
     keys.every((key) =>
       scheduleTransferKeys.includes(
         key as (typeof scheduleTransferKeys)[number],
@@ -178,6 +180,8 @@ function isScheduleTransferRequest(
     transferIntervals.includes(
       value.interval as (typeof transferIntervals)[number],
     ) &&
+    (!("month_end_offset" in value) ||
+      isMonthEndSchedule(value.month_end_offset, value.interval, value.datetime)) &&
     "type" in value &&
     typeof value.type === "string" &&
     transferTypes.includes(value.type as (typeof transferTypes)[number]) &&
@@ -243,6 +247,7 @@ function toScheduledTransfer(value: ScheduledTransfer): ScheduledTransfer {
     executed_at: value.executed_at,
     scheduled_for: value.scheduled_for,
     interval: value.interval,
+    month_end_offset: value.month_end_offset,
     type: value.type,
     amount: value.amount,
   };
