@@ -139,7 +139,7 @@ export function SavingsPotArticle() {
                   <li>Select <strong>Schedule a transfer</strong>. Choose the <strong>Day of month</strong> and <strong>UK time</strong>, then check the first-transfer preview.</li>
                   <li>Choose <strong>Monthly</strong> for <strong>Interval</strong> and change <strong>Transfer type</strong> to <strong>Withdraw from pot</strong>.</li>
                   <li>Enter <code>227300</code> in <strong>Amount (pence)</strong> for £2,273, and check the pounds preview.</li>
-                  <li>Select <strong>Create scheduled transfer</strong>. Review the pending transfer; expand its details to find <strong>Cancel transfer</strong>.</li>
+                  <li>Select <strong>Create scheduled transfer</strong>. Review the pending transfer; expand its details to find <strong>Cancel</strong>.</li>
                 </ol>
                 <div className={styles.transferPreview} role="region" aria-labelledby="preview-heading">
                   <p className={styles.eyebrow}>Sample data · No real money moves</p>

@@ -158,7 +158,7 @@ export function ScheduledTransferCard({
                     disabled={busy}
                     onClick={onSkip}
                   >
-                    {pendingAction === "skip" ? "Skipping…" : "Skip next transfer"}
+                    {pendingAction === "skip" ? "Skipping…" : "Skip"}
                   </Button>
                 ) : null}
                 {onEdit ? (
@@ -169,7 +169,7 @@ export function ScheduledTransferCard({
                     disabled={busy}
                     onClick={() => setIsEditing(true)}
                   >
-                    Edit transfer
+                    Edit
                   </Button>
                 ) : null}
                 <Button
@@ -179,7 +179,7 @@ export function ScheduledTransferCard({
                   disabled={busy}
                   onClick={onCancel}
                 >
-                  {pendingAction === "cancel" ? "Cancelling…" : "Cancel transfer"}
+                  {pendingAction === "cancel" ? "Cancelling…" : "Cancel"}
                 </Button>
               </div>
             ) : null}
