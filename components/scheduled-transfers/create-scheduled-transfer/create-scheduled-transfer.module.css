@@ -26,8 +26,7 @@
   background: var(--color-surface);
 }
 
-.dateField,
-.form > button[type="submit"] {
+.fullRow {
   grid-column: 1 / -1;
 }
 
@@ -60,32 +59,6 @@
 .form input:focus-visible {
   outline: var(--focus-ring);
   outline-offset: 3px;
-}
-
-.amountControl {
-  display: grid;
-}
-
-.amountControl > * {
-  grid-area: 1 / 1;
-}
-
-.amountControl input {
-  padding-right: 6rem;
-}
-
-.amountValue {
-  z-index: 1;
-  align-self: center;
-  justify-self: end;
-  padding-left: 10px;
-  margin-right: 10px;
-  border-left: 1px solid var(--color-border);
-  color: var(--color-text-muted);
-  background: var(--color-surface);
-  font-size: 0.875rem;
-  font-weight: 700;
-  pointer-events: none;
 }
 
 .hint {

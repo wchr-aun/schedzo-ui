@@ -17,6 +17,9 @@ export type ScheduledTransferStatus =
 
 export type MonthEndOffset = 0 | 1 | 2 | 3;
 
+// A fixed day of the month, or a day counted back from the month end.
+export type MonthlyDay = `day-${number}` | `end-${MonthEndOffset}`;
+
 export type ScheduledTransfer = {
   setup_id: string;
   transfer_id: string;

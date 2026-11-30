@@ -1,4 +1,4 @@
-import type { MonthEndOffset } from "./types";
+import type { MonthEndOffset, MonthlyDay } from "./types";
 
 const ukDateTimeFormatter = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Europe/London",
@@ -61,32 +61,48 @@ export function isMonthEndDate(datetime: string, offset: MonthEndOffset) {
   return day === new Date(Date.UTC(year, month, 0)).getUTCDate() - offset;
 }
 
-// Moves a UK date-time input onto the month-end day in its own month, or the next valid month.
-export function getMonthEndUkDateTimeInput(value: string, offset: MonthEndOffset, now: Date) {
-  const monthStart = Date.parse(`${value.slice(0, 7)}-01T00:00:00Z`);
-  const after = new Date(Math.max(now.getTime(), Number.isNaN(monthStart) ? 0 : monthStart));
-  const datetime = getNextMonthEndUkDateTime(after, value.slice(11, 16), offset);
-  return datetime ? formatInUk(new Date(datetime)) : value;
+export function getMonthEndOffset(day: MonthlyDay): MonthEndOffset | null {
+  return day.startsWith("end-") ? (Number(day.slice(4)) as MonthEndOffset) : null;
 }
 
-export function getNextMonthEndUkDateTime(
-  now: Date,
-  time: string,
-  offset: MonthEndOffset,
-) {
-  if (!time) return null;
+// Days 29–31 are expressed from the month end so every month has the chosen day.
+export function getMonthlyDayForUkDate(ukDate: string): MonthlyDay {
+  const [year, month, day] = ukDate.slice(0, 10).split("-").map(Number);
+  if (day <= 28) return `day-${day}`;
+  return `end-${(new Date(Date.UTC(year, month, 0)).getUTCDate() - day) as MonthEndOffset}`;
+}
 
-  const [year, month] = formatInUk(now).slice(0, 7).split("-").map(Number);
+export function getTransferMonthlyDay(scheduledFor: string, monthEndOffset?: MonthEndOffset | null): MonthlyDay {
+  return monthEndOffset == null
+    ? `day-${Number(getUkDateTimeInput(scheduledFor).slice(8, 10))}`
+    : `end-${monthEndOffset}`;
+}
 
-  // The current month may have passed and the next may have a spring clock gap.
-  for (let monthsAhead = 0; monthsAhead <= 2; monthsAhead++) {
+export function getNextMonthlyUkDateTime(after: Date, day: MonthlyDay, time: string) {
+  if (!/^\d{2}:\d{2}$/.test(time)) return null;
+
+  const offset = getMonthEndOffset(day);
+  const [year, month] = formatInUk(after).slice(0, 7).split("-").map(Number);
+
+  // The current month may have passed or lack the day, and the next may have a spring clock gap.
+  for (let monthsAhead = 0; monthsAhead <= 3; monthsAhead++) {
     const lastDay = new Date(Date.UTC(year, month + monthsAhead, 0));
-    const date = `${lastDay.toISOString().slice(0, 7)}-${lastDay.getUTCDate() - offset}`;
-    const datetime = getUkDateTime(`${date}T${time}`, now);
+    const date = offset === null ? Number(day.slice(4)) : lastDay.getUTCDate() - offset;
+    if (date > lastDay.getUTCDate()) continue;
+
+    const ukDate = `${lastDay.toISOString().slice(0, 7)}-${String(date).padStart(2, "0")}`;
+    const datetime = getUkDateTime(`${ukDate}T${time}`, after);
     if (datetime) return datetime;
   }
 
   return null;
+}
+
+// Keeps a rescheduled transfer in the pending occurrence's month when possible, so skipped months stay skipped.
+export function getRescheduledMonthlyUkDateTime(scheduledFor: string, day: MonthlyDay, time: string, now: Date) {
+  const monthStart = getUkDateTime(`${getUkDateTimeInput(scheduledFor).slice(0, 7)}-01T00:00`);
+  const after = monthStart ? Math.max(now.getTime(), Date.parse(monthStart) - 1) : now.getTime();
+  return getNextMonthlyUkDateTime(new Date(after), day, time);
 }
 
 function formatDisplayDate(date: Date, timeZone?: string) {

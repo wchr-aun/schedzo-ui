@@ -1,4 +1,4 @@
-import type { MonthEndOffset } from "./types";
+import type { MonthEndOffset, MonthlyDay } from "./types";
 
 export const monthEndLabels = [
   "Last day",
@@ -7,22 +7,24 @@ export const monthEndLabels = [
   "Fourth-to-last day",
 ] as const;
 
-export const monthlyRepeatOptions = [
-  {label: "Same date each month", value: "fixed"},
-  {label: monthEndLabels[0], value: "0", offset: 0},
-  {label: monthEndLabels[1], value: "1", offset: 1},
-  {label: monthEndLabels[2], value: "2", offset: 2},
-  {label: monthEndLabels[3], value: "3", offset: 3},
-] as const;
+type MonthlyDayOption = { label: string; value: MonthlyDay };
 
-export type MonthlyRepeat = (typeof monthlyRepeatOptions)[number]["value"];
+const fixedDayOption = (day: number): MonthlyDayOption => ({ label: formatOrdinal(day), value: `day-${day}` });
 
-export function getMonthlyRepeat(offset?: MonthEndOffset | null): MonthlyRepeat {
-  return offset == null ? "fixed" : `${offset}`;
+export const monthlyDayOptions: readonly MonthlyDayOption[] = [
+  ...Array.from({ length: 28 }, (_, index) => fixedDayOption(index + 1)),
+  ...([3, 2, 1, 0] as const).map((offset) => ({ label: monthEndLabels[offset], value: `end-${offset}` as const })),
+];
+
+// Older schedules may repeat on a fixed 29th–31st, which new schedules express from the month end.
+export function getMonthlyDayOptions(current: MonthlyDay) {
+  if (monthlyDayOptions.some((option) => option.value === current)) return monthlyDayOptions;
+  return [...monthlyDayOptions.slice(0, 28), fixedDayOption(Number(current.slice(4))), ...monthlyDayOptions.slice(28)];
 }
 
-export function getMonthEndOffset(repeat: MonthlyRepeat): MonthEndOffset | null {
-  return repeat === "fixed" ? null : (Number(repeat) as MonthEndOffset);
+function formatOrdinal(day: number) {
+  const suffix = day >= 11 && day <= 13 ? "th" : (["th", "st", "nd", "rd"][day % 10] ?? "th");
+  return `${day}${suffix}`;
 }
 
 const ukRecurrenceFormatter = new Intl.DateTimeFormat("en-GB", {
@@ -56,10 +58,7 @@ export function getTransferRecurrence(
         frequency = `${monthEndLabels[monthEndOffset]} of the month`;
         break;
       }
-      const suffix = day >= 11 && day <= 13
-        ? "th"
-        : (["th", "st", "nd", "rd"][day % 10] ?? "th");
-      frequency = `${day}${suffix} of month`;
+      frequency = `${formatOrdinal(day)} of month`;
       break;
     }
     case "weekly":

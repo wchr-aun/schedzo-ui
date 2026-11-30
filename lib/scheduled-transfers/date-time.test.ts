@@ -1,15 +1,24 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { formatLocalDateTime, getNextMonthEndUkDateTime, getScheduledDateTimes, getTimeUntil } from "./date-time";
+import { formatLocalDateTime, getMonthlyDayForUkDate, getNextMonthlyUkDateTime, getRescheduledMonthlyUkDateTime, getScheduledDateTimes, getTimeUntil } from "./date-time";
 
-describe("getNextMonthEndUkDateTime", () => {
+describe("getNextMonthlyUkDateTime", () => {
   it.each([
     ["2030-04-01T08:30:00Z", 0, "2030-04-30T09:30:00+01:00"],
     ["2030-06-29T08:31:00Z", 1, "2030-07-30T09:30:00+01:00"],
     ["2032-01-28T09:31:00Z", 3, "2032-02-26T09:30:00+00:00"],
     ["2030-12-30T09:31:00Z", 1, "2031-01-30T09:30:00+00:00"],
     ["2030-06-29T23:30:00Z", 1, "2030-07-30T09:30:00+01:00"],
-  ] as const)("picks the next matching UK date after %s at offset %i", (now, offset, expected) => {
-    expect(getNextMonthEndUkDateTime(new Date(now), "09:30", offset)).toBe(expected);
+  ] as const)("picks the next month-end UK date after %s at offset %i", (now, offset, expected) => {
+    expect(getNextMonthlyUkDateTime(new Date(now), `end-${offset}`, "09:30")).toBe(expected);
+  });
+
+  it.each([
+    ["2030-04-01T08:29:00Z", "day-1", "2030-04-01T09:30:00+01:00"],
+    ["2030-04-01T08:30:00Z", "day-1", "2030-05-01T09:30:00+01:00"],
+    ["2030-12-20T12:00:00Z", "day-5", "2031-01-05T09:30:00+00:00"],
+    ["2031-01-31T12:00:00Z", "day-30", "2031-03-30T09:30:00+01:00"],
+  ] as const)("picks the next fixed UK date after %s on %s", (now, day, expected) => {
+    expect(getNextMonthlyUkDateTime(new Date(now), day, "09:30")).toBe(expected);
   });
 
   it.each([
@@ -17,7 +26,41 @@ describe("getNextMonthEndUkDateTime", () => {
     ["2027-10-31T00:00:00Z", "2027-10-31T01:30:00+01:00"],
     ["2027-10-31T00:45:00Z", "2027-10-31T01:30:00+00:00"],
   ])("uses the first valid occurrence of 01:30 after %s", (now, expected) => {
-    expect(getNextMonthEndUkDateTime(new Date(now), "01:30", 0)).toBe(expected);
+    expect(getNextMonthlyUkDateTime(new Date(now), "end-0", "01:30")).toBe(expected);
+  });
+
+  it("rejects an incomplete time", () => {
+    expect(getNextMonthlyUkDateTime(new Date("2030-04-01T08:30:00Z"), "day-1", "")).toBeNull();
+  });
+});
+
+describe("getMonthlyDayForUkDate", () => {
+  it.each([
+    ["2026-11-28", "day-28"],
+    ["2026-11-30", "end-0"],
+    ["2026-12-29", "end-2"],
+    ["2028-02-29", "end-0"],
+  ] as const)("maps %s to %s", (date, expected) => {
+    expect(getMonthlyDayForUkDate(date)).toBe(expected);
+  });
+});
+
+describe("getRescheduledMonthlyUkDateTime", () => {
+  const now = new Date("2026-11-30T12:00:00Z");
+
+  it("keeps a skipped month skipped", () => {
+    expect(getRescheduledMonthlyUkDateTime("2027-01-15T09:30:00Z", "day-15", "08:00", now))
+      .toBe("2027-01-15T08:00:00+00:00");
+  });
+
+  it("moves to the next month when the new day has passed in the pending month", () => {
+    expect(getRescheduledMonthlyUkDateTime("2026-12-31T09:30:00Z", "day-1", "09:30", new Date("2026-12-20T12:00:00Z")))
+      .toBe("2027-01-01T09:30:00+00:00");
+  });
+
+  it("includes midnight on the first day of a summer month", () => {
+    expect(getRescheduledMonthlyUkDateTime("2027-07-20T09:30:00Z", "day-1", "00:30", now))
+      .toBe("2027-07-01T00:30:00+01:00");
   });
 });
 

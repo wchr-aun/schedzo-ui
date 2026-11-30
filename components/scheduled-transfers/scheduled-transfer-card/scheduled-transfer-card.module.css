@@ -148,15 +148,22 @@
 }
 
 .editHint,
-.editRepeat,
+.editPreview,
+.editAmount,
 .editError,
 .editActions {
   grid-column: 1 / -1;
 }
 
-.editRepeat {
+.editField {
   display: grid;
+  align-content: start;
   gap: var(--space-1);
+}
+
+.editPreview {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
 }
 
 .editHint,

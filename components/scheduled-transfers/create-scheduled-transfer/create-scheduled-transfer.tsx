@@ -4,13 +4,15 @@ import { useConsoleClient } from "@/components/providers/console-client-provider
 
 import { useToast } from "@/components/providers/toast-provider/toast-provider";
 
+import {AmountInput} from "@/components/scheduled-transfers/amount-input/amount-input";
+import {TransferTimePreview} from "@/components/scheduled-transfers/transfer-time-preview";
 import {Button} from "@/components/ui/button/button";
 import {InlineMessage} from "@/components/ui/inline-message/inline-message";
 import {Select} from "@/components/ui/select/select";
-import {formatMoney} from "@/lib/formatting/money";
-import {formatLocalDateTime, getEarliestUkDateTime, getNextMonthEndUkDateTime, getScheduledDateTimes, getUkDateTime} from "@/lib/scheduled-transfers/date-time";
+import {getEarliestUkDateTime, getMonthEndOffset, getMonthlyDayForUkDate, getNextMonthlyUkDateTime, getUkDateTime, getUkDateTimeInput} from "@/lib/scheduled-transfers/date-time";
 import {getScheduledTransfersKey, isScheduledTransfersKey,} from "@/lib/scheduled-transfers/keys";
-import {type MonthlyRepeat, monthlyRepeatOptions} from "@/lib/scheduled-transfers/recurrence";
+import {monthlyDayOptions} from "@/lib/scheduled-transfers/recurrence";
+import type {MonthlyDay} from "@/lib/scheduled-transfers/types";
 import {type FormEvent, useEffect, useState} from "react";
 import {useSWRConfig} from "swr";
 import styles from "./create-scheduled-transfer.module.css";
@@ -49,11 +51,11 @@ export function CreateScheduledTransfer({
   const toast = useToast();
   const [isExpanded, setIsExpanded] = useState(initiallyExpanded);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [selectedDateTime, setSelectedDateTime] = useState("");
   const [now, setNow] = useState<Date | null>(null);
   const [interval, setInterval] = useState<Interval>("monthly");
-  const [monthlyRepeat, setMonthlyRepeat] = useState<MonthlyRepeat>("fixed");
-  const [monthEndTime, setMonthEndTime] = useState("");
+  const [date, setDate] = useState("");
+  const [monthlyDay, setMonthlyDay] = useState<MonthlyDay>("day-1");
+  const [time, setTime] = useState("");
   const [transferType, setTransferType] = useState<TransferType>(initialTransferType);
   const [amount, setAmount] = useState(initialAmount);
   const [message, setMessage] = useState<
@@ -61,50 +63,58 @@ export function CreateScheduledTransfer({
   >();
 
   useEffect(() => {
-    const now = new Date();
-    setNow(now);
-    setSelectedDateTime(getEarliestUkDateTime(now));
+    applyDefaultSchedule(new Date());
   }, []);
 
-  const minimumDateTime = now ? getEarliestUkDateTime(now) : "";
-  const monthlyOption = monthlyRepeatOptions.find((option) => option.value === monthlyRepeat);
-  const monthEndOffset = interval === "monthly" && monthlyOption && "offset" in monthlyOption
-    ? monthlyOption.offset
-    : undefined;
-  const ukDateTime = monthEndOffset !== undefined && now
-    ? getNextMonthEndUkDateTime(now, monthEndTime, monthEndOffset)
-    : getUkDateTime(selectedDateTime);
+  const isMonthly = interval === "monthly";
+  const monthEndOffset = isMonthly ? getMonthEndOffset(monthlyDay) : null;
+  // Include the current instant so the default next-minute time can run today.
+  const ukDateTime = isMonthly
+    ? now && getNextMonthlyUkDateTime(new Date(now.getTime() - 1), monthlyDay, time)
+    : getUkDateTime(`${date}T${time}`);
+  const minimumDate = now ? getEarliestUkDateTime(now).slice(0, 10) : "";
 
-  function toggleForm() {
-    if (isExpanded) {
-      setSelectedDateTime("");
-      setInterval("monthly");
-      setMonthlyRepeat("fixed");
-      setMonthEndTime("");
-      setTransferType(initialTransferType);
-      setAmount(initialAmount);
-    } else {
-      const now = new Date();
-      const earliestDateTime = getEarliestUkDateTime(now);
-      const selectedInstant = getUkDateTime(selectedDateTime);
+  // The schedule defaults to the next minute, so the first transfer can run today.
+  function applyDefaultSchedule(now: Date) {
+    const earliest = getEarliestUkDateTime(now);
+    setNow(now);
+    setDate(earliest.slice(0, 10));
+    setMonthlyDay(getMonthlyDayForUkDate(earliest));
+    setTime(earliest.slice(11));
+  }
 
-      setNow(now);
-      if (!selectedInstant || new Date(selectedInstant).getTime() < now.getTime()) {
-        setSelectedDateTime(earliestDateTime);
-      }
-    }
+  function resetFields() {
+    setInterval("monthly");
+    setTransferType(initialTransferType);
+    setAmount(initialAmount);
+  }
 
-    setIsExpanded((expanded) => !expanded);
+  function changeSchedule(update: () => void) {
+    update();
+    setNow(new Date());
     setMessage(undefined);
   }
 
-  function changeMonthlyRepeat(value: MonthlyRepeat) {
-    const now = new Date();
-    if (monthlyRepeat === "fixed") {
-      setMonthEndTime((selectedDateTime || getEarliestUkDateTime(now)).slice(11));
+  // Carry the first transfer date across intervals.
+  function changeInterval(value: Interval) {
+    changeSchedule(() => {
+      if (value === "monthly" && !isMonthly && date) {
+        setMonthlyDay(getMonthlyDayForUkDate(date));
+      } else if (value !== "monthly" && isMonthly && ukDateTime) {
+        setDate(getUkDateTimeInput(ukDateTime).slice(0, 10));
+      }
+      setInterval(value);
+    });
+  }
+
+  function toggleForm() {
+    if (isExpanded) {
+      resetFields();
+    } else {
+      applyDefaultSchedule(new Date());
     }
-    setMonthlyRepeat(value);
-    setNow(now);
+
+    setIsExpanded((expanded) => !expanded);
     setMessage(undefined);
   }
 
@@ -113,29 +123,27 @@ export function CreateScheduledTransfer({
     if (isSubmitting) return;
     setMessage(undefined);
 
-    const form = event.currentTarget;
-    const formData = new FormData(form);
     const datetime = ukDateTime;
-    const amountInPence = Number(formData.get("amount"));
+    const amountInPence = Number(amount);
 
     if (!datetime) {
       setMessage({
         kind: "error",
-        text: monthEndOffset === undefined
-          ? "Enter a valid UK date and time."
-          : "Choose a valid UK time for the first transfer.",
+        text: isMonthly
+          ? "Choose a valid UK time for the first transfer."
+          : "Enter a valid UK date and time.",
       });
       return;
     }
 
     const submittedAt = Date.now();
     if (new Date(datetime).getTime() < submittedAt) {
-      if (monthEndOffset !== undefined) setNow(new Date(submittedAt));
+      if (isMonthly) setNow(new Date(submittedAt));
       setMessage({
         kind: "error",
-        text: monthEndOffset === undefined
-          ? "Date and time must not be in the past."
-          : "The first transfer time has passed. Review the new date and submit again.",
+        text: isMonthly
+          ? "The first transfer time has passed. Review the new date and submit again."
+          : "Date and time must not be in the past.",
       });
       return;
     }
@@ -160,22 +168,16 @@ export function CreateScheduledTransfer({
         },
         body: JSON.stringify({
           datetime,
-          ...(monthEndOffset === undefined ? {} : { month_end_offset: monthEndOffset }),
-          interval: formData.get("interval"),
-          type: formData.get("type"),
+          ...(monthEndOffset === null ? {} : { month_end_offset: monthEndOffset }),
+          interval,
+          type: transferType,
           amount: amountInPence,
           pot_id: potId,
           account_id: accountId,
         }),
       }, "create the scheduled transfer");
 
-      form.reset();
-      setSelectedDateTime("");
-      setInterval("monthly");
-      setMonthlyRepeat("fixed");
-      setMonthEndTime("");
-      setTransferType(initialTransferType);
-      setAmount(initialAmount);
+      resetFields();
       setIsExpanded(false);
       toast.update(toastId, { tone: "success", message: "Scheduled transfer created." });
       await mutate((key) =>
@@ -207,77 +209,62 @@ export function CreateScheduledTransfer({
           id="scheduled-transfer-form"
           onSubmit={handleSubmit}
         >
-          {monthEndOffset === undefined ? (
-            <div className={`${styles.field} ${styles.dateField}`}>
-              <label htmlFor="scheduled-transfer-datetime">UK date and time</label>
-              <input
-                id="scheduled-transfer-datetime"
-                name="datetime"
-                type="datetime-local"
-                step="60"
-                min={minimumDateTime}
-                value={selectedDateTime}
-                onChange={(event) => setSelectedDateTime(event.target.value)}
-                required
+          <div className={styles.field}>
+            {isMonthly ? (
+              <Select
+                id="scheduled-transfer-day"
+                label="Day of month"
+                name="day"
+                onChange={(value) => changeSchedule(() => setMonthlyDay(value))}
+                options={monthlyDayOptions}
+                value={monthlyDay}
               />
-              {ukDateTime ? (
-                <output className={styles.hint} aria-live="polite">
-                  Local date and time:{" "}
-                  <time dateTime={ukDateTime}>{formatLocalDateTime(ukDateTime)}</time>
-                </output>
-              ) : null}
-            </div>
-          ) : (
-            <div className={`${styles.field} ${styles.dateField}`}>
-              <label htmlFor="scheduled-transfer-time">UK time</label>
-              <input
-                id="scheduled-transfer-time"
-                type="time"
-                step="60"
-                value={monthEndTime}
-                aria-describedby="scheduled-transfer-first-run"
-                onChange={(event) => {
-                  setMonthEndTime(event.target.value);
-                  setNow(new Date());
-                  setMessage(undefined);
-                }}
-                required
-              />
-              <output id="scheduled-transfer-first-run" className={styles.hint} aria-live="polite">
-                {ukDateTime ? (
-                  <>First transfer: <time dateTime={ukDateTime}>{getScheduledDateTimes(ukDateTime)?.uk}</time></>
-                ) : null}
-              </output>
-            </div>
-          )}
+            ) : (
+              <>
+                <label htmlFor="scheduled-transfer-date">UK date</label>
+                <input
+                  id="scheduled-transfer-date"
+                  type="date"
+                  min={minimumDate}
+                  value={date}
+                  aria-describedby="scheduled-transfer-first-run"
+                  onChange={(event) => changeSchedule(() => setDate(event.target.value))}
+                  required
+                />
+              </>
+            )}
+          </div>
+
+          <div className={styles.field}>
+            <label htmlFor="scheduled-transfer-time">UK time</label>
+            <input
+              id="scheduled-transfer-time"
+              type="time"
+              step="60"
+              value={time}
+              aria-describedby="scheduled-transfer-first-run"
+              onChange={(event) => changeSchedule(() => setTime(event.target.value))}
+              required
+            />
+          </div>
+
+          <TransferTimePreview
+            id="scheduled-transfer-first-run"
+            className={`${styles.hint} ${styles.fullRow}`}
+            datetime={ukDateTime}
+            label="First transfer"
+          />
 
           <div className={styles.field}>
             <Select
               id="scheduled-transfer-interval"
               label="Interval"
               name="interval"
-              onChange={(value) => {
-                setInterval(value);
-                setNow(new Date());
-                setMessage(undefined);
-              }}
+              onChange={changeInterval}
               options={intervalOptions}
               value={interval}
             />
           </div>
-
-          {interval === "monthly" ? (
-            <div className={styles.field}>
-              <Select
-                id="scheduled-transfer-monthly-repeat"
-                label="Monthly repeat"
-                name="monthlyRepeat"
-                onChange={changeMonthlyRepeat}
-                options={monthlyRepeatOptions}
-                value={monthlyRepeat}
-              />
-            </div>
-          ) : null}
 
           <div className={styles.field}>
             <Select
@@ -290,36 +277,18 @@ export function CreateScheduledTransfer({
             />
           </div>
 
-          <div className={styles.field}>
+          <div className={`${styles.field} ${styles.fullRow}`}>
             <label htmlFor="scheduled-transfer-amount">Amount (pence)</label>
-            <div className={styles.amountControl}>
-              <input
-                id="scheduled-transfer-amount"
-                name="amount"
-                type="text"
-                autoComplete="off"
-                inputMode="numeric"
-                pattern="[0-9]*"
-                value={amount}
-                onChange={(event) => {
-                  if (/^\d*$/.test(event.target.value)) {
-                    setAmount(event.target.value);
-                  }
-                }}
-                required
-              />
-              <output
-                className={styles.amountValue}
-                htmlFor="scheduled-transfer-amount"
-                aria-label="Value in pounds"
-                aria-live="polite"
-              >
-                {formatMoney(Number(amount || 0), currency)}
-              </output>
-            </div>
+            <AmountInput
+              id="scheduled-transfer-amount"
+              currency={currency}
+              value={amount}
+              onChange={setAmount}
+              required
+            />
           </div>
 
-          <Button variant="primary" type="submit" disabled={isSubmitting}>
+          <Button className={styles.fullRow} variant="primary" type="submit" disabled={isSubmitting}>
             {isSubmitting ? "Creating…" : "Create scheduled transfer"}
           </Button>
         </form>
