@@ -1,10 +1,17 @@
 import { fetchWithSessionRefresh } from "@/lib/auth/fetch-with-session-refresh";
 import { AppError, isAborted, type ErrorOperation } from "./app-error";
 
-export async function request(url: string, init: RequestInit, operation: ErrorOperation, refreshSession = true): Promise<Response> {
+type RequestOptions = RequestInit & { beforeRetry?: () => Promise<void> };
+
+export async function request(
+  url: string,
+  { beforeRetry, ...init }: RequestOptions,
+  operation: ErrorOperation,
+  refreshSession = true,
+): Promise<Response> {
   let response: Response;
   try {
-    response = await (refreshSession ? fetchWithSessionRefresh(url, init) : fetch(url, init));
+    response = await (refreshSession ? fetchWithSessionRefresh(url, init, beforeRetry) : fetch(url, init));
   } catch (error) {
     if (isAborted(error)) throw error;
     // Only failed fetches are connection errors; validation and rendering are separate.

@@ -183,6 +183,106 @@ describe("ScheduledTransfers", () => {
     ).toHaveAttribute("role", "alert");
   });
 
+  it("skips an occurrence, refreshes the list, and exposes skipped history", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+    const successor = { ...transfer, transfer_id: "transfer_2", scheduled_for: "2026-11-01T09:30:00Z" };
+    const skipped = { ...transfer, status: "skipped" };
+    let finishSkip!: (response: Response) => void;
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(scheduledTransfersPage([transfer])))
+      .mockResolvedValueOnce(jsonResponse(scheduledTransfersPage([transfer])))
+      .mockImplementationOnce(() => new Promise((resolve) => { finishSkip = resolve; }))
+      .mockResolvedValueOnce(jsonResponse(scheduledTransfersPage([successor])))
+      .mockResolvedValueOnce(jsonResponse(scheduledTransfersPage([successor, skipped])));
+
+    render(scheduledTransfers());
+
+    fireEvent.click(await screen.findByRole("button", { name: "Show details for transfer transfer_1" }));
+    const skip = screen.getByRole("button", { name: "Skip next transfer transfer_1" });
+    fireEvent.click(skip);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    fireEvent.click(skip);
+    expect(skip).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Cancel transfer transfer_1" })).toBeDisabled();
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      3,
+      "/api/accounts/acc_123/pots/pot_456/scheduled-transfers/setup_1/skip",
+      { method: "POST", headers: { Accept: "application/json" } },
+    );
+    await act(async () => finishSkip(new Response(null, { status: 204 })));
+
+    expect(await screen.findByRole("button", { name: "Show details for transfer transfer_2" })).toBeInTheDocument();
+    expect(screen.getByText("Transfer skipped. The next occurrence is scheduled.")).toHaveAttribute("role", "status");
+    expect(screen.queryByRole("button", { name: "Show details for transfer transfer_1" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /status.*3 selected/i }));
+    const skippedFilter = screen.getByRole("checkbox", { name: "skipped" });
+    expect(skippedFilter).not.toBeChecked();
+    vi.useFakeTimers();
+    fireEvent.click(skippedFilter);
+    await act(async () => vi.advanceTimersByTimeAsync(1_000));
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      "/api/accounts/acc_123/pots/pot_456/scheduled-transfers?status=completed%2Cpending%2Cfailed%2Cskipped",
+      { cache: "no-store" },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Show details for transfer transfer_1" }));
+    expect(screen.queryByRole("button", { name: "Skip next transfer transfer_1" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cancel transfer transfer_1" })).not.toBeInTheDocument();
+    confirm.mockRestore();
+  });
+
+  it("does not skip the successor when the displayed pending occurrence is stale", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const successor = { ...transfer, transfer_id: "transfer_2", scheduled_for: "2026-11-01T09:30:00Z" };
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(scheduledTransfersPage([transfer])))
+      .mockResolvedValue(jsonResponse(scheduledTransfersPage([successor])));
+
+    render(scheduledTransfers());
+
+    fireEvent.click(await screen.findByRole("button", { name: "Show details for transfer transfer_1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Skip next transfer transfer_1" }));
+
+    expect(await screen.findByText("The transfer list has changed. Check the updated schedule before skipping.")).toHaveAttribute("role", "alert");
+    expect(screen.getByRole("button", { name: "Show details for transfer transfer_2" })).toBeInTheDocument();
+    expect(fetchMock.mock.calls.every(([, init]) => init?.method !== "POST")).toBe(true);
+    confirm.mockRestore();
+  });
+
+  it.each([true, false])("rechecks the pending occurrence after session refresh (same transfer: %s)", async (stillPending) => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const successor = { ...transfer, transfer_id: "transfer_2", scheduled_for: "2026-11-01T09:30:00Z" };
+    const nextPage = jsonResponse(scheduledTransfersPage([successor]));
+    const transfersUrl = "/api/accounts/acc_123/pots/pot_456/scheduled-transfers";
+    const skipUrl = `${transfersUrl}/setup_1/skip`;
+    const pageUrl = `${transfersUrl}?status=completed%2Cpending%2Cfailed`;
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(scheduledTransfersPage([transfer])))
+      .mockResolvedValueOnce(jsonResponse(scheduledTransfersPage([transfer])))
+      .mockResolvedValueOnce(new Response(null, { status: 401 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(stillPending ? jsonResponse(scheduledTransfersPage([transfer])) : nextPage);
+    if (stillPending) fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    fetchMock.mockResolvedValue(nextPage);
+
+    render(scheduledTransfers());
+
+    fireEvent.click(await screen.findByRole("button", { name: "Show details for transfer transfer_1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Skip next transfer transfer_1" }));
+
+    expect(await screen.findByText(stillPending
+      ? "Transfer skipped. The next occurrence is scheduled."
+      : "The transfer list has changed. Check the updated schedule before skipping.",
+    )).toBeInTheDocument();
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      pageUrl, pageUrl, skipUrl, "/api/auth/refresh", pageUrl,
+      ...(stillPending ? [skipUrl] : []),
+      pageUrl,
+    ]);
+    confirm.mockRestore();
+  });
+
   it("uses the refreshed status after cancelling a scheduled transfer", async () => {
     const cancelledTransfer = { ...transfer, status: "cancelled" };
     fetchMock

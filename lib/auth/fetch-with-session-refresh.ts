@@ -34,6 +34,7 @@ function refreshSession(): Promise<boolean> {
 export async function fetchWithSessionRefresh(
   url: string,
   init?: RequestInit,
+  beforeRetry?: () => Promise<void>,
 ): Promise<Response> {
   const requestGeneration = refreshGeneration;
   const response = await fetch(url, init);
@@ -47,6 +48,10 @@ export async function fetchWithSessionRefresh(
   }
 
   init?.signal?.throwIfAborted();
+  if (beforeRetry) {
+    await beforeRetry();
+    init?.signal?.throwIfAborted();
+  }
   const retriedResponse = await fetch(url, init);
   if (retriedResponse.status === 401) redirectSignedOutConsole();
   return retriedResponse;

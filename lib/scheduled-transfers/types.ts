@@ -3,6 +3,7 @@ export const scheduledTransferStatuses = [
   "pending",
   "failed",
   "cancelled",
+  "skipped",
 ] as const;
 
 export const defaultScheduledTransferStatuses = [

@@ -114,14 +114,14 @@ describe("scheduled transfers route", () => {
     );
 
     const response = await GET(
-      new Request("http://localhost?status=pending,cancelled"),
+      new Request("http://localhost?status=pending,cancelled,skipped"),
       context,
     );
 
     expect(response.status).toBe(200);
     expect(fetchMock).toHaveBeenCalledWith(
       new URL(
-        "https://backend.example/scheduled-transfers?account_id=acc_123&pot_id=pot_456&limit=50&offset=0&status=pending%2Ccancelled",
+        "https://backend.example/scheduled-transfers?account_id=acc_123&pot_id=pot_456&limit=50&offset=0&status=pending%2Ccancelled%2Cskipped",
       ),
       expect.anything(),
     );
