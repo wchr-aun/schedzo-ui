@@ -400,7 +400,7 @@ describe("ScheduledTransfers", () => {
     fireEvent.click(save);
     expect(await screen.findByRole("button", { name: "Show details for transfer transfer_2" })).toBeInTheDocument();
     expect(fetchMock).toHaveBeenNthCalledWith(
-      3,
+      4,
       "/api/accounts/acc_123/pots/pot_456/scheduled-transfers/setup_1",
       expect.objectContaining({ method: "PATCH", body: '{"datetime":"2027-01-31T10:30:00+00:00"}' }),
     );
@@ -411,6 +411,7 @@ describe("ScheduledTransfers", () => {
     const monthEnd = { ...transfer, month_end_offset: 0 as const, scheduled_for: "2026-12-31T09:30:00Z" };
     const replacement = { ...monthEnd, transfer_id: "transfer_2", month_end_offset: 1 as const, scheduled_for: "2026-12-30T09:30:00Z" };
     fetchMock
+      .mockResolvedValueOnce(jsonResponse(scheduledTransfersPage([monthEnd])))
       .mockResolvedValueOnce(jsonResponse(scheduledTransfersPage([monthEnd])))
       .mockResolvedValueOnce(new Response(null, { status: 204 }))
       .mockResolvedValueOnce(jsonResponse(scheduledTransfersPage([replacement])));
@@ -425,10 +426,42 @@ describe("ScheduledTransfers", () => {
 
     expect(await screen.findByRole("button", { name: "Show details for transfer transfer_2" })).toBeInTheDocument();
     expect(fetchMock).toHaveBeenNthCalledWith(
-      2,
+      3,
       "/api/accounts/acc_123/pots/pot_456/scheduled-transfers/setup_1",
       expect.objectContaining({ method: "PATCH", body: '{"datetime":"2026-12-30T09:30:00+00:00","month_end_offset":1}' }),
     );
+  });
+
+  it("keeps a manual date when the current monthly repeat is picked again", async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(scheduledTransfersPage([transfer])));
+
+    render(scheduledTransfers());
+    fireEvent.click(await screen.findByRole("button", { name: "Show details for transfer transfer_1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit transfer transfer_1" }));
+    const dateTime = screen.getByLabelText("UK date and time");
+    fireEvent.change(dateTime, { target: { value: "2026-10-02T10:30" } });
+    fireEvent.click(screen.getByLabelText("Monthly repeat"));
+    fireEvent.click(screen.getByRole("option", { name: "Same date each month" }));
+
+    expect(dateTime).toHaveValue("2026-10-02T10:30");
+  });
+
+  it("does not reschedule from a stale card after the transfer was skipped elsewhere", async () => {
+    vi.setSystemTime(new Date("2026-09-15T12:00:00Z"));
+    const successor = { ...transfer, transfer_id: "transfer_2", scheduled_for: "2026-11-01T09:30:00Z" };
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(scheduledTransfersPage([transfer])))
+      .mockResolvedValue(jsonResponse(scheduledTransfersPage([successor])));
+
+    render(scheduledTransfers());
+    fireEvent.click(await screen.findByRole("button", { name: "Show details for transfer transfer_1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit transfer transfer_1" }));
+    fireEvent.change(screen.getByLabelText("UK date and time"), { target: { value: "2026-10-01T11:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(await screen.findByText("The transfer list has changed. Check the updated schedule before editing.")).toHaveAttribute("role", "alert");
+    expect(await screen.findByRole("button", { name: "Show details for transfer transfer_2" })).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === "PATCH")).toBe(false);
   });
 
   it("refreshes after a conflict and removes the stale edit action", async () => {

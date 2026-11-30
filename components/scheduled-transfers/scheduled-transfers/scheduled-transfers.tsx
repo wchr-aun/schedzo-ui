@@ -91,6 +91,8 @@ export function ScheduledTransfers({
     const skipping = action === "skip";
     if (skipping && !window.confirm("Skip the next transfer? Future transfers will stay scheduled.")) return false;
     const update = typeof action === "object" ? action : undefined;
+    // Date and repeat edits target the setup, so a stale card could replace a newer occurrence.
+    const replacesOccurrence = skipping || Boolean(update && (update.datetime || update.month_end_offset !== undefined));
 
     const operation = update ? "edit the scheduled transfer"
       : skipping ? "skip the next scheduled transfer" : "cancel the scheduled transfer";
@@ -116,12 +118,13 @@ export function ScheduledTransfers({
 
     try {
       try {
-        if (skipping) await verifyPendingOccurrence();
+        if (replacesOccurrence) await verifyPendingOccurrence();
         await request(
           `${scheduledTransfersKey}/${encodeURIComponent(transfer.setup_id)}${skipping ? "/skip" : ""}`,
           update ? {
             method: "PATCH",
             headers: { Accept: "application/json", "Content-Type": "application/json" },
+            beforeRetry: replacesOccurrence ? verifyPendingOccurrence : undefined,
             body: JSON.stringify(update),
           } : {
             method: skipping ? "POST" : "DELETE",
@@ -137,7 +140,7 @@ export function ScheduledTransfers({
       }
 
       // Date and repeat changes replace the pending transfer, which the backend lists first.
-      if (update && (update.datetime || update.month_end_offset !== undefined)) {
+      if (update && replacesOccurrence) {
         setOffset(0);
         await mutate(matchesPot, undefined, { revalidate: true });
       } else if (!skipping) {
@@ -155,7 +158,8 @@ export function ScheduledTransfers({
       return true;
     } catch (error) {
       toast.reportError(error, { operation, toastId });
-      if (update && error instanceof AppError && error.status === 409) {
+      if (update && error instanceof AppError && (error.status === 409 || error.code === "pending_transfer_changed")) {
+        setOffset(0);
         await mutate(matchesPot, undefined, { revalidate: true });
       }
       return false;
