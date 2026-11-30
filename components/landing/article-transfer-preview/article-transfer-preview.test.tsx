@@ -54,6 +54,7 @@ describe("article transfer preview", () => {
     expect(screen.getByRole("button", { name: /status.*3 selected/i })).toBeInTheDocument();
 
     fireEvent.click(result);
+    vi.stubGlobal("confirm", vi.fn(() => true));
     fireEvent.click(screen.getByRole("button", { name: "Cancel transfer demo_created_transfer_1" }));
     await waitFor(() => expect(screen.queryByRole("button", {
       name: "Hide details for transfer demo_created_transfer_1",

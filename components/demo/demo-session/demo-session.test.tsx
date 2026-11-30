@@ -64,6 +64,7 @@ describe("demo console", () => {
     await screen.findByRole("heading", { name: "Accounts" });
     view.rerender(<Demo>{potPage()}</Demo>);
     fireEvent.click(await screen.findByRole("button", { name: "Show details for transfer demo_created_transfer_1" }));
+    vi.stubGlobal("confirm", vi.fn(() => true));
     fireEvent.click(screen.getByRole("button", { name: "Cancel transfer demo_created_transfer_1" }));
     await waitFor(() => expect(screen.queryByRole("button", { name: /details for transfer demo_created_transfer_1/ })).not.toBeInTheDocument());
     expect(await screen.findByText("No scheduled transfers found.")).toBeInTheDocument();

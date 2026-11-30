@@ -56,10 +56,12 @@ describe("ScheduledTransfers", () => {
   beforeEach(() => {
     fetchMock.mockReset();
     vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("confirm", vi.fn(() => true));
   });
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
     vi.unstubAllEnvs();
     localStorage.removeItem(MONEY_VISIBILITY_STORAGE_KEY);
   });
@@ -286,6 +288,18 @@ describe("ScheduledTransfers", () => {
     confirm.mockRestore();
   });
 
+  it("keeps the schedule when cancellation is declined", async () => {
+    vi.mocked(window.confirm).mockReturnValueOnce(false);
+    fetchMock.mockResolvedValueOnce(jsonResponse(scheduledTransfersPage([transfer])));
+
+    render(scheduledTransfers());
+    fireEvent.click(await screen.findByRole("button", { name: "Show details for transfer transfer_1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel transfer transfer_1" }));
+
+    expect(screen.getByRole("button", { name: "Cancel transfer transfer_1" })).toBeEnabled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("uses the refreshed status after cancelling a scheduled transfer", async () => {
     const cancelledTransfer = { ...transfer, status: "cancelled" };
     fetchMock
@@ -309,6 +323,9 @@ describe("ScheduledTransfers", () => {
     expect(
       await screen.findByText("Scheduled transfer cancelled."),
     ).toHaveAttribute("role", "status");
+    expect(window.confirm).toHaveBeenCalledWith(
+      "Cancel this schedule? This transfer and all future repeats will stop.",
+    );
     const toggle = screen.getByRole("button", {
       name: "Hide details for transfer transfer_1",
     });
