@@ -217,7 +217,7 @@ export function CreateScheduledTransfer({
           onSubmit={handleSubmit}
         >
           {monthEndOffset === undefined ? (
-            <div className={styles.field}>
+            <div className={`${styles.field} ${styles.dateField}`}>
               <label htmlFor="scheduled-transfer-datetime">UK date and time</label>
               <input
                 id="scheduled-transfer-datetime"
@@ -237,7 +237,7 @@ export function CreateScheduledTransfer({
               ) : null}
             </div>
           ) : (
-            <div className={styles.field}>
+            <div className={`${styles.field} ${styles.dateField}`}>
               <label htmlFor="scheduled-transfer-time">UK time</label>
               <input
                 id="scheduled-transfer-time"
