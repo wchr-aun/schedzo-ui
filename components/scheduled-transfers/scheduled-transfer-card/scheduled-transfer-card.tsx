@@ -11,14 +11,16 @@ import type {ScheduledTransfer} from "@/lib/scheduled-transfers/types";
 import styles from "./scheduled-transfer-card.module.css";
 
 type ScheduledTransferCardProps = {
-  cancelling: boolean;
+  pendingAction?: "cancel" | "skip";
   onCancel: () => void;
+  onSkip?: () => void;
   transfer: ScheduledTransfer;
 };
 
 export function ScheduledTransferCard({
-  cancelling,
+  pendingAction,
   onCancel,
+  onSkip,
   transfer,
 }: ScheduledTransferCardProps) {
   const [isExpanded, setIsExpanded] = useState(false);
@@ -123,15 +125,27 @@ export function ScheduledTransferCard({
               )}
             </dl>
             {transfer.status === "pending" ? (
-              <Button
-                variant="danger"
-                type="button"
-                aria-label={`Cancel transfer ${transfer.transfer_id}`}
-                disabled={cancelling}
-                onClick={onCancel}
-              >
-                {cancelling ? "Cancelling…" : "Cancel transfer"}
-              </Button>
+              <div className={styles.actions}>
+                {onSkip ? (
+                  <Button
+                    type="button"
+                    aria-label={`Skip next transfer ${transfer.transfer_id}`}
+                    disabled={Boolean(pendingAction)}
+                    onClick={onSkip}
+                  >
+                    {pendingAction === "skip" ? "Skipping…" : "Skip next transfer"}
+                  </Button>
+                ) : null}
+                <Button
+                  variant="danger"
+                  type="button"
+                  aria-label={`Cancel transfer ${transfer.transfer_id}`}
+                  disabled={Boolean(pendingAction)}
+                  onClick={onCancel}
+                >
+                  {pendingAction === "cancel" ? "Cancelling…" : "Cancel transfer"}
+                </Button>
+              </div>
             ) : null}
           </div>
           <div className={styles.footer}>

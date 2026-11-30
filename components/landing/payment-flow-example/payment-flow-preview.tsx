@@ -104,7 +104,7 @@ function PaymentFlowPreviewView({transfer, potName, contained, reveal, playback}
                     <p className={styles.stepLabel}>{label}</p>
                     {stage === 1 ? (
                       <fieldset className={styles.transferPreview} disabled inert aria-label="Example scheduled withdrawal">
-                        <ul><ScheduledTransferCard transfer={previewTransfer} cancelling={false} onCancel={() => undefined} /></ul>
+                        <ul><ScheduledTransferCard transfer={previewTransfer} onCancel={() => undefined} /></ul>
                       </fieldset>
                     ) : stage === 2 ? (
                       <MonzoTransaction key={`transfer-${playback?.playback}`} revealTrigger="mount" animate={animate && stage <= visibleStage} kind="transfer" amount={transfer.amount} potName={potName} />

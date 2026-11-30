@@ -13,6 +13,7 @@ accounts and pots, and managing scheduled transfers.
   and times.
 - Lists scheduled transfers with status filtering, pagination, localized dates,
   and status badges.
+- Skips the next occurrence of a recurring transfer and keeps the schedule active.
 - Cancels pending scheduled transfers.
 - Shares authenticated client reads through SWR so identical requests are
   deduplicated across navigation.
@@ -28,10 +29,10 @@ accounts and pots, and managing scheduled transfers.
 | `/console` | Login when signed out; user identity, account list, balances, and logout when signed in |
 | `/demo` | Interactive console demo with simulated login and sample data |
 | `/demo/account/[accountId]` | Browse sample balances and pots |
-| `/demo/account/[accountId]/pot/[potId]` | Create, filter, paginate, and cancel simulated scheduled transfers |
+| `/demo/account/[accountId]/pot/[potId]` | Create, filter, paginate, skip, and cancel simulated scheduled transfers |
 | `/callback` | Validate OAuth callback parameters and complete login through the same-origin API |
 | `/console/account/[accountId]` | Show account balances and pots |
-| `/console/account/[accountId]/pot/[potId]` | Show a pot and create, filter, paginate, or cancel scheduled transfers |
+| `/console/account/[accountId]/pot/[potId]` | Show a pot and create, filter, paginate, skip, or cancel scheduled transfers |
 
 The live console only calls narrow, same-origin Route Handlers under `/api`. Those
 handlers read the JWT from the session cookie, send it to the configured backend

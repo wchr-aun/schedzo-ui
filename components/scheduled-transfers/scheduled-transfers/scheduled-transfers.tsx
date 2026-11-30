@@ -8,6 +8,7 @@ import {Section} from "@/components/layout/section/section";
 import {InlineMessage} from "@/components/ui/inline-message/inline-message";
 import {LoadingIndicator} from "@/components/ui/loading-indicator/loading-indicator";
 import {MultiSelect} from "@/components/ui/multi-select/multi-select";
+import { AppError } from "@/lib/errors/app-error";
 import {
   getScheduledTransfersKey,
   getScheduledTransfersPageKey,
@@ -24,6 +25,8 @@ import useSWR, {useSWRConfig} from "swr";
 import {Pagination} from "@/components/scheduled-transfers/pagination/pagination";
 import {ScheduledTransferCard} from "@/components/scheduled-transfers/scheduled-transfer-card/scheduled-transfer-card";
 import styles from "./scheduled-transfers.module.css";
+
+type TransferAction = "cancel" | "skip";
 
 const statusOptions = scheduledTransferStatuses.map((status) => ({
   label: status,
@@ -62,8 +65,8 @@ export function ScheduledTransfers({
   );
   const { mutate } = useSWRConfig();
   const toast = useToast();
-  const [pendingSetupIds, setPendingSetupIds] = useState<Set<string>>(
-    () => new Set(),
+  const [pendingActions, setPendingActions] = useState<Map<string, TransferAction>>(
+    () => new Map(),
   );
   const hasCustomStatusFilter = selectedStatuses.join(",") !== defaultScheduledTransferStatuses.join(",");
   const showStatusFilter = !hideFiltersWhenEmpty || Boolean(data?.total) || hasCustomStatusFilter;
@@ -81,34 +84,67 @@ export function ScheduledTransfers({
     return () => window.clearTimeout(timer);
   }, [debouncedStatuses, selectedStatuses]);
 
-  async function cancelTransfer(transfer: ScheduledTransfer) {
-    if (transfer.status !== "pending") {
-      return;
+  async function changeTransfer(transfer: ScheduledTransfer, action: TransferAction) {
+    if (transfer.status !== "pending" || pendingActions.has(transfer.setup_id)) return;
+
+    const skipping = action === "skip";
+    if (skipping && !window.confirm("Skip the next transfer? Future transfers will stay scheduled.")) return;
+
+    const operation = skipping ? "skip the next scheduled transfer" : "cancel the scheduled transfer";
+    const toastId = toast.show({
+      tone: "progress",
+      message: skipping ? "Skipping scheduled transfer…" : "Cancelling scheduled transfer…",
+    });
+    setPendingActions((current) => new Map(current).set(transfer.setup_id, action));
+    const matchesPot = (key: unknown) => isScheduledTransfersKey(key, accountId, potId);
+
+    async function verifyPendingOccurrence() {
+      const currentPage = await fetchScheduledTransfers(pageKey);
+      const stillPending = currentPage.scheduledTransfers.some((current) =>
+        current.transfer_id === transfer.transfer_id &&
+        current.setup_id === transfer.setup_id &&
+        current.status === "pending",
+      );
+      if (!stillPending) {
+        throw new AppError("frontend", operation, "pending_transfer_changed");
+      }
     }
 
-    if (pendingSetupIds.has(transfer.setup_id)) return;
-    const toastId = toast.show({ tone: "progress", message: "Cancelling scheduled transfer…" });
-    setPendingSetupIds((current) => new Set(current).add(transfer.setup_id));
-
     try {
-      await request(
-        `${scheduledTransfersKey}/${encodeURIComponent(transfer.setup_id)}`,
-        {
-          method: "DELETE",
-          headers: { Accept: "application/json" },
-        },
-        "cancel the scheduled transfer",
-      );
+      try {
+        if (skipping) await verifyPendingOccurrence();
+        await request(
+          `${scheduledTransfersKey}/${encodeURIComponent(transfer.setup_id)}${skipping ? "/skip" : ""}`,
+          {
+            method: skipping ? "POST" : "DELETE",
+            beforeRetry: skipping ? verifyPendingOccurrence : undefined,
+            headers: { Accept: "application/json" },
+          },
+          operation,
+        );
+      } finally {
+        // A skip can commit even if its response is lost. Invalidate cached pages
+        // so an old pending card cannot be used to skip the successor by mistake.
+        if (skipping) await mutate(matchesPot, undefined, { revalidate: true });
+      }
 
-      await mutate((key) =>
-        isScheduledTransfersKey(key, accountId, potId),
-      ).catch((error) => toast.reportError(error, { operation: "load scheduled transfers" }));
-      toast.update(toastId, { tone: "success", colour: "info", message: "Scheduled transfer cancelled." });
+      if (!skipping) {
+        await mutate(matchesPot).catch((error) =>
+          toast.reportError(error, { operation: "load scheduled transfers" }),
+        );
+      }
+      toast.update(toastId, {
+        tone: "success",
+        colour: "info",
+        message: skipping
+          ? "Transfer skipped. The next occurrence is scheduled."
+          : "Scheduled transfer cancelled.",
+      });
     } catch (error) {
-      toast.reportError(error, { operation: "cancel the scheduled transfer", toastId });
+      toast.reportError(error, { operation, toastId });
     } finally {
-      setPendingSetupIds((current) => {
-        const next = new Set(current);
+      setPendingActions((current) => {
+        const next = new Map(current);
         next.delete(transfer.setup_id);
         return next;
       });
@@ -140,9 +176,10 @@ export function ScheduledTransfers({
         <ul className={styles.list}>
           {data.scheduledTransfers.map((transfer) => (
             <ScheduledTransferCard
-              cancelling={pendingSetupIds.has(transfer.setup_id)}
               key={transfer.transfer_id}
-              onCancel={() => void cancelTransfer(transfer)}
+              pendingAction={pendingActions.get(transfer.setup_id)}
+              onCancel={() => void changeTransfer(transfer, "cancel")}
+              onSkip={() => void changeTransfer(transfer, "skip")}
               transfer={transfer}
             />
           ))}
