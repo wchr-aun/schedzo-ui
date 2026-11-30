@@ -89,7 +89,10 @@ export function ScheduledTransfers({
     if (transfer.status !== "pending" || pendingActions.has(transfer.setup_id)) return false;
 
     const skipping = action === "skip";
-    if (skipping && !window.confirm("Skip the next transfer? Future transfers will stay scheduled.")) return false;
+    const confirmation = skipping
+      ? "Skip the next transfer? Future transfers will stay scheduled."
+      : action === "cancel" ? "Cancel this schedule? This transfer and all future repeats will stop." : undefined;
+    if (confirmation && !window.confirm(confirmation)) return false;
     const update = typeof action === "object" ? action : undefined;
     // Date and repeat edits target the setup, so a stale card could replace a newer occurrence.
     const replacesOccurrence = skipping || Boolean(update && (update.datetime || update.month_end_offset !== undefined));

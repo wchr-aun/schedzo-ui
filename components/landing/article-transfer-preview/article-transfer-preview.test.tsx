@@ -10,9 +10,9 @@ import { ArticleTransferPreview } from "./article-transfer-preview";
 afterEach(() => vi.unstubAllGlobals());
 
 function fillWithdrawal() {
-  fireEvent.change(screen.getByLabelText("UK date and time"), {
-    target: { value: "2099-01-14T09:00" },
-  });
+  fireEvent.click(screen.getByLabelText("Day of month"));
+  fireEvent.click(screen.getByRole("option", { name: "14th" }));
+  fireEvent.change(screen.getByLabelText("UK time"), { target: { value: "09:00" } });
   fireEvent.click(screen.getByRole("button", { name: "Create scheduled transfer" }));
 }
 
@@ -54,6 +54,7 @@ describe("article transfer preview", () => {
     expect(screen.getByRole("button", { name: /status.*3 selected/i })).toBeInTheDocument();
 
     fireEvent.click(result);
+    vi.stubGlobal("confirm", vi.fn(() => true));
     fireEvent.click(screen.getByRole("button", { name: "Cancel transfer demo_created_transfer_1" }));
     await waitFor(() => expect(screen.queryByRole("button", {
       name: "Hide details for transfer demo_created_transfer_1",

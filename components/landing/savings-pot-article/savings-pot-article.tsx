@@ -136,15 +136,15 @@ export function SavingsPotArticle() {
                 <p>Once you have access, <a href="/console">open the console</a>, select <strong>Login with Monzo</strong> and follow Monzo&apos;s approval steps. Then select your account and Instant Access Savings Pot.</p>
                 <h3>Set up the withdrawal</h3>
                 <ol className={styles.steps}>
-                  <li>Select <strong>Schedule a transfer</strong>. Set a future <strong>UK date and time</strong> and check the local-time preview.</li>
+                  <li>Select <strong>Schedule a transfer</strong>. Choose the <strong>Day of month</strong> and <strong>UK time</strong>, then check the first-transfer preview.</li>
                   <li>Choose <strong>Monthly</strong> for <strong>Interval</strong> and change <strong>Transfer type</strong> to <strong>Withdraw from pot</strong>.</li>
                   <li>Enter <code>227300</code> in <strong>Amount (pence)</strong> for £2,273, and check the pounds preview.</li>
-                  <li>Select <strong>Create scheduled transfer</strong>. Review the pending transfer; expand its details to find <strong>Cancel transfer</strong>.</li>
+                  <li>Select <strong>Create scheduled transfer</strong>. Review the pending transfer; expand its details to find <strong>Cancel</strong>.</li>
                 </ol>
                 <div className={styles.transferPreview} role="region" aria-labelledby="preview-heading">
                   <p className={styles.eyebrow}>Sample data · No real money moves</p>
                   <h3 id="preview-heading">Try a sample withdrawal</h3>
-                  <p className={styles.sourceNote}>The console&apos;s form, prefilled for a monthly £2,273 withdrawal. Choose a future UK date and time, create it, then try cancelling. Sample history resets on refresh.</p>
+                  <p className={styles.sourceNote}>The console&apos;s form, prefilled for a monthly £2,273 withdrawal. Choose a day of the month and a UK time, create it, then try cancelling. Sample history resets on refresh.</p>
                   <ArticleTransferPreview />
                 </div>
                 <p className={styles.note}>I&apos;d leave a buffer before the bill and check the money has reached the main balance. Transfers can be delayed.</p>

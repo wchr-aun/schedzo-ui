@@ -1,0 +1,29 @@
+.control {
+  display: grid;
+}
+
+.control > * {
+  grid-area: 1 / 1;
+}
+
+.control input {
+  padding-right: 6rem;
+}
+
+.value {
+  z-index: 1;
+  align-self: center;
+  justify-self: end;
+  padding-left: 10px;
+  margin-right: 10px;
+  border-left: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  background: var(--color-surface);
+  font-size: 0.875rem;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.value:empty {
+  border-left-color: transparent;
+}
