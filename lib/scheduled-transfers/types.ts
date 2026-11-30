@@ -36,3 +36,8 @@ export type ScheduledTransfersPage = {
   limit: number;
   offset: number;
 };
+
+export type ScheduledTransferUpdate = {
+  amount?: number;
+  datetime?: string;
+};

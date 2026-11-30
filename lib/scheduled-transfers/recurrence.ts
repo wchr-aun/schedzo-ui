@@ -1,5 +1,7 @@
 import type { MonthEndOffset } from "./types";
 
+export const fixedMonthlyRepeatLabel = "Same date each month";
+
 export const monthEndLabels = [
   "Last day",
   "Second-to-last day",

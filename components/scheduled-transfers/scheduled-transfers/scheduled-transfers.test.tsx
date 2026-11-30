@@ -1,4 +1,5 @@
 import { ToastProvider } from "@/components/providers/toast-provider/toast-provider";
+import { MoneyVisibilityProvider } from "@/components/providers/money-visibility-provider";
 import type { ReactElement } from "react";
 import { textContent } from "@/test-utils/text";
 import { act, fireEvent, render as testingRender, screen, waitFor } from "@testing-library/react";
@@ -6,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DataProvider } from "@/components/providers/data-provider";
 import { ScheduledTransfers } from "./scheduled-transfers";
 import { formatMoney } from "@/lib/formatting/money";
+import { MONEY_VISIBILITY_STORAGE_KEY } from "@/lib/money/constants";
 import type { ScheduledTransfer } from "@/lib/scheduled-transfers/types";
 
 function jsonResponse(body: unknown, options?: { ok?: boolean; status?: number }) {
@@ -59,6 +61,7 @@ describe("ScheduledTransfers", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllEnvs();
+    localStorage.removeItem(MONEY_VISIBILITY_STORAGE_KEY);
   });
 
   it("loads and displays scheduled transfers for the pot", async () => {
@@ -335,6 +338,92 @@ describe("ScheduledTransfers", () => {
     );
   });
 
+  it("updates only the changed amount and refreshes the transfer list", async () => {
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(scheduledTransfersPage([transfer])))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(jsonResponse(scheduledTransfersPage([{ ...transfer, amount: 3200 }])));
+
+    render(scheduledTransfers());
+    fireEvent.click(await screen.findByRole("button", { name: "Show details for transfer transfer_1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit transfer transfer_1" }));
+    expect(screen.getByLabelText("UK date and time")).toHaveValue("2026-10-01T10:30");
+    fireEvent.change(screen.getByLabelText("Amount (pence)"), { target: { value: "3200" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(await screen.findByText("Scheduled transfer updated.")).toHaveAttribute("role", "status");
+    expect(screen.getByText(textContent(formatMoney(3200, "GBP")))).toBeInTheDocument();
+    expect(screen.queryByRole("form", { name: "Edit scheduled transfer" })).not.toBeInTheDocument();
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      "/api/accounts/acc_123/pots/pot_456/scheduled-transfers/setup_1",
+      { method: "PATCH", headers: { Accept: "application/json", "Content-Type": "application/json" }, body: '{"amount":3200}' },
+    );
+  });
+
+  it("keeps the hidden amount and month-end offset when rescheduling from a later page", async () => {
+    vi.setSystemTime(new Date("2026-11-30T12:00:00Z"));
+    localStorage.setItem(MONEY_VISIBILITY_STORAGE_KEY, "true");
+    const monthEnd = { ...transfer, month_end_offset: 0 as const, scheduled_for: "2026-12-31T09:30:00Z" };
+    const replacement = { ...monthEnd, transfer_id: "transfer_2", scheduled_for: "2027-01-31T10:30:00Z" };
+    let edited = false;
+    fetchMock.mockImplementation(async (url, init) => {
+      if (init?.method === "PATCH") {
+        edited = true;
+        return new Response(null, { status: 204 });
+      }
+      const offset = String(url).includes("offset=50") ? 50 : 0;
+      const entries = offset === 0
+        ? [edited ? replacement : { ...transfer, transfer_id: "page_one" }]
+        : edited ? [] : [monthEnd];
+      return jsonResponse(scheduledTransfersPage(entries, { total: 51, offset }));
+    });
+
+    render(<MoneyVisibilityProvider>{scheduledTransfers()}</MoneyVisibilityProvider>);
+    fireEvent.click(await screen.findByRole("button", { name: "Next" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Show details for transfer transfer_1" }));
+    const edit = screen.getByRole("button", { name: "Edit transfer transfer_1" });
+    fireEvent.click(edit);
+    expect(screen.getByLabelText("Amount (pence)")).toHaveValue(null);
+    expect(screen.getByText("Monthly repeat")).toBeInTheDocument();
+    expect(screen.getByText("Last day", { selector: "dd" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+    expect(screen.getByRole("button", { name: "Edit transfer transfer_1" })).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "Edit transfer transfer_1" }));
+    const dateTime = screen.getByLabelText("UK date and time");
+    const save = screen.getByRole("button", { name: "Save changes" });
+    fireEvent.change(dateTime, { target: { value: "2027-01-30T10:30" } });
+    fireEvent.click(save);
+    expect(screen.getByRole("alert")).toHaveTextContent("Choose a date that falls on the last day of the month.");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    fireEvent.change(dateTime, { target: { value: "2027-01-31T10:30" } });
+    fireEvent.click(save);
+    expect(await screen.findByRole("button", { name: "Show details for transfer transfer_2" })).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      3,
+      "/api/accounts/acc_123/pots/pot_456/scheduled-transfers/setup_1",
+      expect.objectContaining({ method: "PATCH", body: '{"datetime":"2027-01-31T10:30:00+00:00"}' }),
+    );
+  });
+
+  it("refreshes after a conflict and removes the stale edit action", async () => {
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(scheduledTransfersPage([transfer])))
+      .mockResolvedValueOnce(jsonResponse({ error: "edit_transfer_failed" }, { ok: false, status: 409 }))
+      .mockResolvedValueOnce(jsonResponse(scheduledTransfersPage([{ ...transfer, status: "completed" }])));
+
+    render(scheduledTransfers());
+    fireEvent.click(await screen.findByRole("button", { name: "Show details for transfer transfer_1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit transfer transfer_1" }));
+    fireEvent.change(screen.getByLabelText("Amount (pence)"), { target: { value: "3200" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(await screen.findByText("Backend error: This schedule no longer has a pending transfer.")).toHaveAttribute("role", "alert");
+    await waitFor(() => expect(screen.getByText("completed", { selector: "span" })).toBeInTheDocument());
+    expect(screen.queryByRole("button", { name: "Save changes" })).not.toBeInTheDocument();
+  });
+
   it.each([true, false])(
     "keeps the list unchanged until cancellation refresh completes (refresh succeeds: %s)",
     async (refreshSucceeds) => {
@@ -512,6 +601,7 @@ describe("ScheduledTransfers", () => {
     expect(failedCard).toHaveTextContent("Scheduled for");
     expect(failedCard?.querySelector(`time[datetime="${transfer.scheduled_for}"]`)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Cancel transfer/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Edit transfer/ })).toBeNull();
   });
 
   it("loads the next page of scheduled transfers", async () => {

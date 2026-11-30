@@ -26,6 +26,11 @@ export function getEarliestUkDateTime(date: Date) {
   return formatInUk(nextMinute);
 }
 
+export function getUkDateTimeInput(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "" : formatInUk(date);
+}
+
 export function getUkDateTime(value: string, after?: Date) {
   if (!/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.test(value)) {
     return null;

@@ -10,7 +10,7 @@ import {Select} from "@/components/ui/select/select";
 import {formatMoney} from "@/lib/formatting/money";
 import {formatLocalDateTime, getEarliestUkDateTime, getNextMonthEndUkDateTime, getScheduledDateTimes, getUkDateTime} from "@/lib/scheduled-transfers/date-time";
 import {getScheduledTransfersKey, isScheduledTransfersKey,} from "@/lib/scheduled-transfers/keys";
-import {monthEndLabels} from "@/lib/scheduled-transfers/recurrence";
+import {fixedMonthlyRepeatLabel, monthEndLabels} from "@/lib/scheduled-transfers/recurrence";
 import {type FormEvent, useEffect, useState} from "react";
 import {useSWRConfig} from "swr";
 import styles from "./create-scheduled-transfer.module.css";
@@ -27,7 +27,7 @@ const transferTypeOptions = [
 ] as const;
 
 const monthlyRepeatOptions = [
-  {label: "Same date each month", value: "fixed"},
+  {label: fixedMonthlyRepeatLabel, value: "fixed"},
   {label: monthEndLabels[0], value: "0", offset: 0},
   {label: monthEndLabels[1], value: "1", offset: 1},
   {label: monthEndLabels[2], value: "2", offset: 2},

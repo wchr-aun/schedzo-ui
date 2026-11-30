@@ -3,18 +3,18 @@ import { AppError } from "@/lib/errors/app-error";
 import { defaultScheduledTransferStatuses, type ScheduledTransfer } from "@/lib/scheduled-transfers/types";
 import { getEarliestUkDateTime } from "@/lib/scheduled-transfers/date-time";
 import { getScheduledTransfersKey } from "@/lib/scheduled-transfers/keys";
-import { isMonthEndSchedule } from "@/lib/scheduled-transfers/validation";
+import { getScheduledTransferUpdate, isMonthEndSchedule } from "@/lib/scheduled-transfers/validation";
 import { demoAccounts, demoPotsByAccount, demoEmptyPotIds } from "./fixtures";
 
 const demoStatuses = [...defaultScheduledTransferStatuses, "cancelled"];
 
-function nextDemoOccurrence(pending: ScheduledTransfer, first: ScheduledTransfer) {
+function nextDemoOccurrence(pending: ScheduledTransfer, anchor: string) {
   const ukMinute = (value: string) => {
     const date = new Date(value);
     date.setUTCSeconds(0, 0);
     return getEarliestUkDateTime(date);
   };
-  const [firstDate, time] = ukMinute(first.scheduled_for).split("T");
+  const [firstDate, time] = ukMinute(anchor).split("T");
   const requestedDay = Number(firstDate.slice(-2));
   // Use UTC for calendar arithmetic, then interpret the result as UK local time.
   const date = new Date(`${ukMinute(pending.scheduled_for).slice(0, 10)}T00:00:00Z`);
@@ -25,9 +25,9 @@ function nextDemoOccurrence(pending: ScheduledTransfer, first: ScheduledTransfer
       date.setUTCDate(1);
       date.setUTCMonth(date.getUTCMonth() + 1);
       const monthEnd = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0));
-      date.setUTCDate(first.month_end_offset == null
+      date.setUTCDate(pending.month_end_offset == null
         ? Math.min(requestedDay, monthEnd.getUTCDate())
-        : monthEnd.getUTCDate() - first.month_end_offset);
+        : monthEnd.getUTCDate() - pending.month_end_offset);
     } else {
       date.setUTCDate(date.getUTCDate() + (pending.interval === "weekly" ? 7 : 1));
     }
@@ -45,6 +45,7 @@ export function createDemoClient(
   { emptyHistory = false }: { emptyHistory?: boolean } = {},
 ): ConsoleClient {
   const transfers = new Map<string, ScheduledTransfer[]>();
+  const editedDateTimes = new Map<string, string>();
   let nextId = 0;
   for (const account of demoAccounts) {
     for (const pot of demoPotsByAccount[account.id].filter((pot) => !pot.deleted)) {
@@ -119,7 +120,7 @@ export function createDemoClient(
           ...pending,
           transfer_id: `demo_created_transfer_${++nextId}`,
           created_at: new Date().toISOString(),
-          scheduled_for: nextDemoOccurrence(pending, first),
+          scheduled_for: nextDemoOccurrence(pending, editedDateTimes.get(setupId) ?? first.scheduled_for),
         };
         pending.status = "skipped";
         entries.unshift(next);
@@ -132,6 +133,29 @@ export function createDemoClient(
         entries.forEach((transfer) => {
           if (transfer.setup_id === setupId && transfer.status === "pending") transfer.status = "cancelled";
         });
+      } else if (init.method === "PATCH" && setupId && !skip && typeof init.body === "string") {
+        const update = getScheduledTransferUpdate(JSON.parse(init.body));
+        const transfer = entries.find((entry) => entry.setup_id === setupId && entry.status === "pending");
+        if (!transfer) throw new AppError("backend", operation, "transfer_not_found", 404);
+        if (!update || (update.datetime && transfer.month_end_offset != null &&
+          !isMonthEndSchedule(transfer.month_end_offset, transfer.interval, update.datetime))) {
+          throw new AppError("backend", operation, "invalid_transfer_update", 400);
+        }
+        if (update.datetime) {
+          editedDateTimes.set(setupId, update.datetime);
+          transfer.status = "cancelled";
+          entries.unshift({
+            ...transfer,
+            transfer_id: `demo_edited_transfer_${++nextId}`,
+            status: "pending",
+            created_at: new Date().toISOString(),
+            scheduled_for: update.datetime,
+            amount: update.amount ?? transfer.amount,
+          });
+        } else if (update.amount !== undefined) {
+          transfer.amount = update.amount;
+        }
+        return new Response(null, { status: 204 });
       } else if (init.method === "POST" && !setupId && typeof init.body === "string") {
         const payload: unknown = JSON.parse(init.body);
         if (typeof payload !== "object" || payload === null ||
