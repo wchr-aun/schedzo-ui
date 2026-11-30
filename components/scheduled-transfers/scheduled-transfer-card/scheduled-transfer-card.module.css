@@ -154,6 +154,11 @@
   grid-column: 1 / -1;
 }
 
+.editRepeat {
+  display: grid;
+  gap: var(--space-1);
+}
+
 .editHint,
 .editForm label {
   margin: 0;

@@ -136,7 +136,8 @@ export function ScheduledTransfers({
         if (skipping) await mutate(matchesPot, undefined, { revalidate: true });
       }
 
-      if (update?.datetime) {
+      // Date and repeat changes replace the pending transfer, which the backend lists first.
+      if (update && (update.datetime || update.month_end_offset !== undefined)) {
         setOffset(0);
         await mutate(matchesPot, undefined, { revalidate: true });
       } else if (!skipping) {

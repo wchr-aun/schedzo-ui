@@ -5,12 +5,12 @@ import {useMoneyVisibility} from "@/components/providers/money-visibility-provid
 import {Button} from "@/components/ui/button/button";
 import {InlineMessage} from "@/components/ui/inline-message/inline-message";
 import {Money} from "@/components/ui/money/money";
+import {Select} from "@/components/ui/select/select";
 import {StatusBadge} from "@/components/ui/status-badge/status-badge";
-import {getScheduledDateTimes, getTimeUntil, getUkDateTime, getUkDateTimeInput} from "@/lib/scheduled-transfers/date-time";
+import {getMonthEndUkDateTimeInput, getScheduledDateTimes, getTimeUntil, getUkDateTime, getUkDateTimeInput, isMonthEndDate} from "@/lib/scheduled-transfers/date-time";
 import {getDifferingUuidSections} from "@/lib/scheduled-transfers/id-sections";
-import {fixedMonthlyRepeatLabel, getTransferRecurrence, monthEndLabels} from "@/lib/scheduled-transfers/recurrence";
+import {getMonthEndOffset, getMonthlyRepeat, getTransferRecurrence, monthEndLabels, monthlyRepeatOptions} from "@/lib/scheduled-transfers/recurrence";
 import type {ScheduledTransfer, ScheduledTransferUpdate} from "@/lib/scheduled-transfers/types";
-import {isMonthEndSchedule} from "@/lib/scheduled-transfers/validation";
 import styles from "./scheduled-transfer-card.module.css";
 
 type ScheduledTransferCardProps = {
@@ -230,13 +230,24 @@ function EditTransferForm({
 }) {
   const [initialAmount] = useState(() => Math.abs(transfer.amount));
   const [initialDateTime] = useState(() => getUkDateTimeInput(transfer.scheduled_for));
+  const [dateTime, setDateTime] = useState(initialDateTime);
+  const initialRepeat = getMonthlyRepeat(transfer.month_end_offset);
+  const [monthlyRepeat, setMonthlyRepeat] = useState(initialRepeat);
   const [error, setError] = useState<string>();
   const { isMoneyHidden } = useMoneyVisibility();
   const hintId = useId();
-  const monthEndOffset = transfer.month_end_offset;
-  const monthlyRepeat = transfer.interval === "monthly"
-    ? monthEndOffset == null ? fixedMonthlyRepeatLabel : monthEndLabels[monthEndOffset]
-    : undefined;
+  const repeatId = useId();
+  const isMonthly = transfer.interval === "monthly";
+  const monthEndOffset = isMonthly ? getMonthEndOffset(monthlyRepeat) : null;
+
+  function changeMonthlyRepeat(value: typeof monthlyRepeat) {
+    const offset = getMonthEndOffset(value);
+    setMonthlyRepeat(value);
+    setError(undefined);
+    // Keep the date picker on a day the new rule accepts.
+    if (value === initialRepeat) setDateTime(initialDateTime);
+    else if (offset !== null) setDateTime((current) => getMonthEndUkDateTimeInput(current, offset, new Date()));
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -246,7 +257,6 @@ function EditTransferForm({
     const data = new FormData(event.currentTarget);
     const amountInput = String(data.get("amount"));
     const amount = Number(amountInput);
-    const dateTimeInput = String(data.get("datetime"));
     const update: ScheduledTransferUpdate = {};
 
     if (isMoneyHidden ? amountInput !== "" : amount !== initialAmount) {
@@ -256,20 +266,21 @@ function EditTransferForm({
       }
       update.amount = amount;
     }
-    if (dateTimeInput !== initialDateTime) {
-      const datetime = getUkDateTime(dateTimeInput, new Date());
+    if (dateTime !== initialDateTime) {
+      const datetime = getUkDateTime(dateTime, new Date());
       if (!datetime) {
         setError("Enter a valid future UK date and time.");
         return;
       }
-      if (monthEndOffset != null && !isMonthEndSchedule(monthEndOffset, transfer.interval, datetime)) {
-        setError(`Choose a date that falls on the ${monthEndLabels[monthEndOffset].toLowerCase()} of the month.`);
-        return;
-      }
       update.datetime = datetime;
     }
-    if (update.amount === undefined && update.datetime === undefined) {
-      setError("Change the amount or date and time before saving.");
+    if (monthEndOffset !== null && !isMonthEndDate(update.datetime ?? transfer.scheduled_for, monthEndOffset)) {
+      setError(`Choose a date that falls on the ${monthEndLabels[monthEndOffset].toLowerCase()} of the month.`);
+      return;
+    }
+    if (isMonthly && monthlyRepeat !== initialRepeat) update.month_end_offset = monthEndOffset;
+    if (Object.keys(update).length === 0) {
+      setError(`Change the amount${isMonthly ? ", monthly repeat," : ""} or date and time before saving.`);
       return;
     }
 
@@ -281,13 +292,17 @@ function EditTransferForm({
       <p id={hintId} className={styles.editHint}>
         Changes apply to this transfer and future repeats.
       </p>
-      {monthlyRepeat ? (
-        <dl className={styles.editRepeat}>
-          <div>
-            <dt>Monthly repeat</dt>
-            <dd>{monthlyRepeat}</dd>
-          </div>
-        </dl>
+      {isMonthly ? (
+        <div className={styles.editRepeat}>
+          <Select
+            id={repeatId}
+            label="Monthly repeat"
+            name="monthlyRepeat"
+            onChange={changeMonthlyRepeat}
+            options={monthlyRepeatOptions}
+            value={monthlyRepeat}
+          />
+        </div>
       ) : null}
       <label>
         Amount (pence)
@@ -305,7 +320,16 @@ function EditTransferForm({
       </label>
       <label>
         UK date and time
-        <input name="datetime" type="datetime-local" defaultValue={initialDateTime} disabled={busy} />
+        <input
+          name="datetime"
+          type="datetime-local"
+          value={dateTime}
+          onChange={(event) => {
+            setDateTime(event.target.value);
+            setError(undefined);
+          }}
+          disabled={busy}
+        />
       </label>
       {error ? <InlineMessage className={styles.editError} tone="error">{error}</InlineMessage> : null}
       <div className={styles.editActions}>

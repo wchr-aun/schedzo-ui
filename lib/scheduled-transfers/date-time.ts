@@ -61,6 +61,14 @@ export function isMonthEndDate(datetime: string, offset: MonthEndOffset) {
   return day === new Date(Date.UTC(year, month, 0)).getUTCDate() - offset;
 }
 
+// Moves a UK date-time input onto the month-end day in its own month, or the next valid month.
+export function getMonthEndUkDateTimeInput(value: string, offset: MonthEndOffset, now: Date) {
+  const monthStart = Date.parse(`${value.slice(0, 7)}-01T00:00:00Z`);
+  const after = new Date(Math.max(now.getTime(), Number.isNaN(monthStart) ? 0 : monthStart));
+  const datetime = getNextMonthEndUkDateTime(after, value.slice(11, 16), offset);
+  return datetime ? formatInUk(new Date(datetime)) : value;
+}
+
 export function getNextMonthEndUkDateTime(
   now: Date,
   time: string,

@@ -149,7 +149,28 @@ describe("edit scheduled transfer route", () => {
     );
   });
 
-  it.each([{}, { amount: 5, interval: "weekly" }, { amount: "25" }, { datetime: "2099-07-25T10:30:00Z" }])(
+  it("forwards a switch to the same date each month", async () => {
+    fetchMock.mockResolvedValue(backendResponse({
+      setup_id: "setup_1",
+      transfer_id: "transfer_2",
+      scheduled_for: "2099-07-25T10:30:00+01:00",
+      created_at: "2026-11-30T12:00:00Z",
+      executed_at: null,
+      status: "pending",
+      interval: "monthly",
+      month_end_offset: null,
+      type: "deposit",
+      amount: 2500,
+    }));
+
+    expect((await patch({ month_end_offset: null })).status).toBe(204);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://backend.example/schedule-transfer/setup_1",
+      expect.objectContaining({ body: '{"month_end_offset":null}' }),
+    );
+  });
+
+  it.each([{}, { amount: 5, interval: "weekly" }, { amount: "25" }, { datetime: "2099-07-25T10:30:00Z" }, { month_end_offset: 4 }])(
     "rejects an invalid update before forwarding it (%j)",
     async (update) => {
       expect((await patch(update)).status).toBe(400);

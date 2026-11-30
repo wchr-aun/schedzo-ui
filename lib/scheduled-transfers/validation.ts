@@ -3,7 +3,7 @@ import type { MonthEndOffset, ScheduledTransfer, ScheduledTransfersPage, Schedul
 
 export function getScheduledTransferUpdate(value: unknown): ScheduledTransferUpdate | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  if (Object.keys(value).some((key) => key !== "amount" && key !== "datetime")) return null;
+  if (Object.keys(value).some((key) => key !== "amount" && key !== "datetime" && key !== "month_end_offset")) return null;
 
   const update: ScheduledTransferUpdate = {};
   if ("amount" in value) {
@@ -20,8 +20,12 @@ export function getScheduledTransferUpdate(value: unknown): ScheduledTransferUpd
     ) return null;
     update.datetime = datetime;
   }
+  if ("month_end_offset" in value) {
+    if (value.month_end_offset !== null && !isMonthEndOffset(value.month_end_offset)) return null;
+    update.month_end_offset = value.month_end_offset;
+  }
 
-  return update.amount === undefined && update.datetime === undefined ? null : update;
+  return Object.keys(update).length === 0 ? null : update;
 }
 
 function isMonthEndOffset(value: unknown): value is MonthEndOffset {

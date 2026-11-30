@@ -40,4 +40,5 @@ export type ScheduledTransfersPage = {
 export type ScheduledTransferUpdate = {
   amount?: number;
   datetime?: string;
+  month_end_offset?: MonthEndOffset | null;
 };

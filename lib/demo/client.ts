@@ -137,19 +137,23 @@ export function createDemoClient(
         const update = getScheduledTransferUpdate(JSON.parse(init.body));
         const transfer = entries.find((entry) => entry.setup_id === setupId && entry.status === "pending");
         if (!transfer) throw new AppError("backend", operation, "transfer_not_found", 404);
-        if (!update || (update.datetime && transfer.month_end_offset != null &&
-          !isMonthEndSchedule(transfer.month_end_offset, transfer.interval, update.datetime))) {
+        const changesRepeat = update?.month_end_offset !== undefined && update.month_end_offset !== (transfer.month_end_offset ?? null);
+        const monthEndOffset = update?.month_end_offset !== undefined ? update.month_end_offset : transfer.month_end_offset;
+        const datetime = update?.datetime ?? transfer.scheduled_for;
+        if (!update || (update.month_end_offset !== undefined && transfer.interval !== "monthly") ||
+          (monthEndOffset != null && !isMonthEndSchedule(monthEndOffset, transfer.interval, datetime))) {
           throw new AppError("backend", operation, "invalid_transfer_update", 400);
         }
-        if (update.datetime) {
-          editedDateTimes.set(setupId, update.datetime);
+        if (update.datetime || changesRepeat) {
+          editedDateTimes.set(setupId, datetime);
           transfer.status = "cancelled";
           entries.unshift({
             ...transfer,
             transfer_id: `demo_edited_transfer_${++nextId}`,
             status: "pending",
             created_at: new Date().toISOString(),
-            scheduled_for: update.datetime,
+            scheduled_for: datetime,
+            month_end_offset: monthEndOffset,
             amount: update.amount ?? transfer.amount,
           });
         } else if (update.amount !== undefined) {

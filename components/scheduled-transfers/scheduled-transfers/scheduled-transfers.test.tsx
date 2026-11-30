@@ -385,8 +385,7 @@ describe("ScheduledTransfers", () => {
     const edit = screen.getByRole("button", { name: "Edit transfer transfer_1" });
     fireEvent.click(edit);
     expect(screen.getByLabelText("Amount (pence)")).toHaveValue(null);
-    expect(screen.getByText("Monthly repeat")).toBeInTheDocument();
-    expect(screen.getByText("Last day", { selector: "dd" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Monthly repeat")).toHaveTextContent("Last day");
     fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));
     expect(screen.getByRole("button", { name: "Edit transfer transfer_1" })).toHaveFocus();
     fireEvent.click(screen.getByRole("button", { name: "Edit transfer transfer_1" }));
@@ -404,6 +403,31 @@ describe("ScheduledTransfers", () => {
       3,
       "/api/accounts/acc_123/pots/pot_456/scheduled-transfers/setup_1",
       expect.objectContaining({ method: "PATCH", body: '{"datetime":"2027-01-31T10:30:00+00:00"}' }),
+    );
+  });
+
+  it("switches the monthly repeat and moves the date onto the new rule", async () => {
+    vi.setSystemTime(new Date("2026-11-30T12:00:00Z"));
+    const monthEnd = { ...transfer, month_end_offset: 0 as const, scheduled_for: "2026-12-31T09:30:00Z" };
+    const replacement = { ...monthEnd, transfer_id: "transfer_2", month_end_offset: 1 as const, scheduled_for: "2026-12-30T09:30:00Z" };
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(scheduledTransfersPage([monthEnd])))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(jsonResponse(scheduledTransfersPage([replacement])));
+
+    render(scheduledTransfers());
+    fireEvent.click(await screen.findByRole("button", { name: "Show details for transfer transfer_1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit transfer transfer_1" }));
+    fireEvent.click(screen.getByLabelText("Monthly repeat"));
+    fireEvent.click(screen.getByRole("option", { name: "Second-to-last day" }));
+    expect(screen.getByLabelText("UK date and time")).toHaveValue("2026-12-30T09:30");
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(await screen.findByRole("button", { name: "Show details for transfer transfer_2" })).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      "/api/accounts/acc_123/pots/pot_456/scheduled-transfers/setup_1",
+      expect.objectContaining({ method: "PATCH", body: '{"datetime":"2026-12-30T09:30:00+00:00","month_end_offset":1}' }),
     );
   });
 

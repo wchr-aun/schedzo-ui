@@ -84,4 +84,31 @@ describe("demo account data", () => {
     expect(next).toMatchObject({ month_end_offset: 1, status: "pending", setup_id: first.setup_id });
     expect(new Date(next.scheduled_for).toISOString()).toBe("2099-02-27T09:30:00.000Z");
   });
+
+  it("switches the monthly repeat only onto a matching date", async () => {
+    const client = createDemoClient(new Date(), { emptyHistory: true });
+    const potId = "pot_demo_savings";
+    const key = getScheduledTransfersKey(DEMO_ACCOUNT_ID, potId);
+    await client.request(key, {
+      method: "POST",
+      body: JSON.stringify({
+        datetime: "2099-01-31T09:30:00Z",
+        interval: "monthly",
+        month_end_offset: 0,
+        type: "deposit",
+        amount: 100,
+        account_id: DEMO_ACCOUNT_ID,
+        pot_id: potId,
+      }),
+    }, "create the scheduled transfer");
+    const [first] = (await client.fetchScheduledTransfers(key)).scheduledTransfers;
+    const edit = (update: unknown) => client.request(`${key}/${first.setup_id}`, { method: "PATCH", body: JSON.stringify(update) }, "edit the scheduled transfer");
+
+    await expect(edit({ month_end_offset: 1 })).rejects.toMatchObject({ status: 400 });
+    await edit({ datetime: "2099-01-30T09:30:00Z", month_end_offset: 1 });
+
+    const [next] = (await client.fetchScheduledTransfers(key)).scheduledTransfers;
+    expect(next).toMatchObject({ month_end_offset: 1, status: "pending", scheduled_for: "2099-01-30T09:30:00Z" });
+    expect(next.transfer_id).not.toBe(first.transfer_id);
+  });
 });
