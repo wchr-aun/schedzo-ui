@@ -10,7 +10,7 @@ import {Select} from "@/components/ui/select/select";
 import {formatMoney} from "@/lib/formatting/money";
 import {formatLocalDateTime, getEarliestUkDateTime, getNextMonthEndUkDateTime, getScheduledDateTimes, getUkDateTime} from "@/lib/scheduled-transfers/date-time";
 import {getScheduledTransfersKey, isScheduledTransfersKey,} from "@/lib/scheduled-transfers/keys";
-import {monthEndLabels} from "@/lib/scheduled-transfers/recurrence";
+import {type MonthlyRepeat, monthlyRepeatOptions} from "@/lib/scheduled-transfers/recurrence";
 import {type FormEvent, useEffect, useState} from "react";
 import {useSWRConfig} from "swr";
 import styles from "./create-scheduled-transfer.module.css";
@@ -26,17 +26,8 @@ const transferTypeOptions = [
   {label: "Withdraw from pot", value: "withdraw"},
 ] as const;
 
-const monthlyRepeatOptions = [
-  {label: "Same date each month", value: "fixed"},
-  {label: monthEndLabels[0], value: "0", offset: 0},
-  {label: monthEndLabels[1], value: "1", offset: 1},
-  {label: monthEndLabels[2], value: "2", offset: 2},
-  {label: monthEndLabels[3], value: "3", offset: 3},
-] as const;
-
 type Interval = (typeof intervalOptions)[number]["value"];
 type TransferType = (typeof transferTypeOptions)[number]["value"];
-type MonthlyRepeat = (typeof monthlyRepeatOptions)[number]["value"];
 
 export function CreateScheduledTransfer({
   accountId,

@@ -7,6 +7,24 @@ export const monthEndLabels = [
   "Fourth-to-last day",
 ] as const;
 
+export const monthlyRepeatOptions = [
+  {label: "Same date each month", value: "fixed"},
+  {label: monthEndLabels[0], value: "0", offset: 0},
+  {label: monthEndLabels[1], value: "1", offset: 1},
+  {label: monthEndLabels[2], value: "2", offset: 2},
+  {label: monthEndLabels[3], value: "3", offset: 3},
+] as const;
+
+export type MonthlyRepeat = (typeof monthlyRepeatOptions)[number]["value"];
+
+export function getMonthlyRepeat(offset?: MonthEndOffset | null): MonthlyRepeat {
+  return offset == null ? "fixed" : `${offset}`;
+}
+
+export function getMonthEndOffset(repeat: MonthlyRepeat): MonthEndOffset | null {
+  return repeat === "fixed" ? null : (Number(repeat) as MonthEndOffset);
+}
+
 const ukRecurrenceFormatter = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Europe/London",
   day: "numeric",

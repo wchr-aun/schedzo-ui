@@ -1,5 +1,32 @@
-import { isMonthEndDate } from "./date-time";
-import type { MonthEndOffset, ScheduledTransfer, ScheduledTransfersPage } from "./types";
+import { getUkDateTimeInput, isMonthEndDate } from "./date-time";
+import type { MonthEndOffset, ScheduledTransfer, ScheduledTransfersPage, ScheduledTransferUpdate } from "./types";
+
+export function getScheduledTransferUpdate(value: unknown): ScheduledTransferUpdate | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  if (Object.keys(value).some((key) => key !== "amount" && key !== "datetime" && key !== "month_end_offset")) return null;
+
+  const update: ScheduledTransferUpdate = {};
+  if ("amount" in value) {
+    if (typeof value.amount !== "number" || !Number.isSafeInteger(value.amount) || value.amount <= 0) return null;
+    update.amount = value.amount;
+  }
+  if ("datetime" in value) {
+    const { datetime } = value;
+    if (
+      typeof datetime !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00(?:Z|\+0[01]:00)$/.test(datetime) ||
+      getUkDateTimeInput(datetime) !== datetime.slice(0, 16) ||
+      Date.parse(datetime) <= Date.now()
+    ) return null;
+    update.datetime = datetime;
+  }
+  if ("month_end_offset" in value) {
+    if (value.month_end_offset !== null && !isMonthEndOffset(value.month_end_offset)) return null;
+    update.month_end_offset = value.month_end_offset;
+  }
+
+  return Object.keys(update).length === 0 ? null : update;
+}
 
 function isMonthEndOffset(value: unknown): value is MonthEndOffset {
   return value === 0 || value === 1 || value === 2 || value === 3;

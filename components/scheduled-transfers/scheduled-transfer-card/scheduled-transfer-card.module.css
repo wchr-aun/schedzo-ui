@@ -133,11 +133,55 @@
   gap: var(--space-4);
 }
 
-.actions {
+.actions,
+.editActions {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-2);
+}
+
+.editForm {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.editHint,
+.editRepeat,
+.editError,
+.editActions {
+  grid-column: 1 / -1;
+}
+
+.editRepeat {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.editHint,
+.editForm label {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.editForm label {
+  display: grid;
+  gap: var(--space-1);
+  font-weight: 700;
+}
+
+.editForm input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-control);
+  color: var(--color-text);
+  background: var(--color-surface);
+  font: inherit;
 }
 
 .details dl {
@@ -221,8 +265,12 @@
     flex-direction: column;
   }
 
-  .actions button {
+  .details button {
     width: 100%;
+  }
+
+  .editForm {
+    grid-template-columns: 1fr;
   }
 
   .chevron {

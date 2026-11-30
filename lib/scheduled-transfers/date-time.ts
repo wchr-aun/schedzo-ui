@@ -26,6 +26,11 @@ export function getEarliestUkDateTime(date: Date) {
   return formatInUk(nextMinute);
 }
 
+export function getUkDateTimeInput(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "" : formatInUk(date);
+}
+
 export function getUkDateTime(value: string, after?: Date) {
   if (!/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.test(value)) {
     return null;
@@ -54,6 +59,14 @@ export function isMonthEndDate(datetime: string, offset: MonthEndOffset) {
 
   const [year, month, day] = formatInUk(instant).slice(0, 10).split("-").map(Number);
   return day === new Date(Date.UTC(year, month, 0)).getUTCDate() - offset;
+}
+
+// Moves a UK date-time input onto the month-end day in its own month, or the next valid month.
+export function getMonthEndUkDateTimeInput(value: string, offset: MonthEndOffset, now: Date) {
+  const monthStart = Date.parse(`${value.slice(0, 7)}-01T00:00:00Z`);
+  const after = new Date(Math.max(now.getTime(), Number.isNaN(monthStart) ? 0 : monthStart));
+  const datetime = getNextMonthEndUkDateTime(after, value.slice(11, 16), offset);
+  return datetime ? formatInUk(new Date(datetime)) : value;
 }
 
 export function getNextMonthEndUkDateTime(
