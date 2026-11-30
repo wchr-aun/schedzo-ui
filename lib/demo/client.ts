@@ -25,7 +25,9 @@ function nextDemoOccurrence(pending: ScheduledTransfer, first: ScheduledTransfer
       date.setUTCDate(1);
       date.setUTCMonth(date.getUTCMonth() + 1);
       const monthEnd = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0));
-      date.setUTCDate(Math.min(requestedDay, monthEnd.getUTCDate()));
+      date.setUTCDate(first.month_end_offset == null
+        ? Math.min(requestedDay, monthEnd.getUTCDate())
+        : monthEnd.getUTCDate() - first.month_end_offset);
     } else {
       date.setUTCDate(date.getUTCDate() + (pending.interval === "weekly" ? 7 : 1));
     }
