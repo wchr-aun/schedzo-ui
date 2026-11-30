@@ -1,5 +1,25 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { formatLocalDateTime, getScheduledDateTimes, getTimeUntil } from "./date-time";
+import { formatLocalDateTime, getNextMonthEndUkDateTime, getScheduledDateTimes, getTimeUntil } from "./date-time";
+
+describe("getNextMonthEndUkDateTime", () => {
+  it.each([
+    ["2030-04-01T08:30:00Z", 0, "2030-04-30T09:30:00+01:00"],
+    ["2030-06-29T08:31:00Z", 1, "2030-07-30T09:30:00+01:00"],
+    ["2032-01-28T09:31:00Z", 3, "2032-02-26T09:30:00+00:00"],
+    ["2030-12-30T09:31:00Z", 1, "2031-01-30T09:30:00+00:00"],
+    ["2030-06-29T23:30:00Z", 1, "2030-07-30T09:30:00+01:00"],
+  ] as const)("picks the next matching UK date after %s at offset %i", (now, offset, expected) => {
+    expect(getNextMonthEndUkDateTime(new Date(now), "09:30", offset)).toBe(expected);
+  });
+
+  it.each([
+    ["2030-02-28T02:00:00Z", "2030-04-30T01:30:00+01:00"],
+    ["2027-10-31T00:00:00Z", "2027-10-31T01:30:00+01:00"],
+    ["2027-10-31T00:45:00Z", "2027-10-31T01:30:00+00:00"],
+  ])("uses the first valid occurrence of 01:30 after %s", (now, expected) => {
+    expect(getNextMonthEndUkDateTime(new Date(now), "01:30", 0)).toBe(expected);
+  });
+});
 
 describe("display date formatting", () => {
   afterEach(() => vi.unstubAllEnvs());

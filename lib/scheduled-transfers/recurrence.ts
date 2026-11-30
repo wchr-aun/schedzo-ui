@@ -1,3 +1,12 @@
+import type { MonthEndOffset } from "./types";
+
+export const monthEndLabels = [
+  "Last day",
+  "Second-to-last day",
+  "Third-to-last day",
+  "Fourth-to-last day",
+] as const;
+
 const ukRecurrenceFormatter = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Europe/London",
   day: "numeric",
@@ -7,7 +16,11 @@ const ukRecurrenceFormatter = new Intl.DateTimeFormat("en-GB", {
   hourCycle: "h23",
 });
 
-export function getTransferRecurrence(scheduledFor: string, interval: string) {
+export function getTransferRecurrence(
+  scheduledFor: string,
+  interval: string,
+  monthEndOffset?: MonthEndOffset | null,
+) {
   const date = new Date(scheduledFor);
   if (Number.isNaN(date.getTime())) {
     return null;
@@ -17,15 +30,18 @@ export function getTransferRecurrence(scheduledFor: string, interval: string) {
     ukRecurrenceFormatter.formatToParts(date).map((part) => [part.type, part.value]),
   );
   const day = Number(parts.day);
-  const isMonthly = interval === "monthly";
   let frequency: string;
 
   switch (interval) {
     case "monthly": {
+      if (monthEndOffset != null) {
+        frequency = `${monthEndLabels[monthEndOffset]} of the month`;
+        break;
+      }
       const suffix = day >= 11 && day <= 13
         ? "th"
         : (["th", "st", "nd", "rd"][day % 10] ?? "th");
-      frequency = `${day}${suffix}`;
+      frequency = `${day}${suffix} of month`;
       break;
     }
     case "weekly":
@@ -41,6 +57,5 @@ export function getTransferRecurrence(scheduledFor: string, interval: string) {
   return {
     frequency,
     time: `${parts.hour}:${parts.minute} UK`,
-    isMonthly,
   };
 }

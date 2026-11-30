@@ -1,4 +1,13 @@
-import type { ScheduledTransfer, ScheduledTransfersPage } from "./types";
+import { isMonthEndDate } from "./date-time";
+import type { MonthEndOffset, ScheduledTransfer, ScheduledTransfersPage } from "./types";
+
+function isMonthEndOffset(value: unknown): value is MonthEndOffset {
+  return value === 0 || value === 1 || value === 2 || value === 3;
+}
+
+export function isMonthEndSchedule(offset: unknown, interval: string, datetime: string): offset is MonthEndOffset {
+  return interval === "monthly" && isMonthEndOffset(offset) && isMonthEndDate(datetime, offset);
+}
 
 export function isScheduledTransfer(value: unknown): value is ScheduledTransfer {
   return (
@@ -26,6 +35,9 @@ export function isScheduledTransfer(value: unknown): value is ScheduledTransfer 
     "interval" in value &&
     typeof value.interval === "string" &&
     Boolean(value.interval.trim()) &&
+    (!("month_end_offset" in value) ||
+      value.month_end_offset === null ||
+      (value.interval === "monthly" && isMonthEndOffset(value.month_end_offset))) &&
     "type" in value &&
     typeof value.type === "string" &&
     Boolean(value.type.trim()) &&

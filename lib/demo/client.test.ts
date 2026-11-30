@@ -35,4 +35,28 @@ describe("demo account data", () => {
     expect(await client.fetchScheduledTransfers(mainKey)).toEqual(mainBefore);
     expect((await otherSession.fetchScheduledTransfers(key)).total).toBe(pending.total);
   });
+
+  it("validates the month-end rule against the UK calendar date", async () => {
+    const client = createDemoClient(new Date(), { emptyHistory: true });
+    const potId = "pot_demo_savings";
+    const key = getScheduledTransfersKey(DEMO_ACCOUNT_ID, potId);
+    const create = (datetime: string) => client.request(key, {
+      method: "POST",
+      body: JSON.stringify({
+        datetime,
+        interval: "monthly",
+        month_end_offset: 0,
+        type: "deposit",
+        amount: 100,
+        account_id: DEMO_ACCOUNT_ID,
+        pot_id: potId,
+      }),
+    }, "create the scheduled transfer");
+
+    await expect(create("2099-06-30T23:30:00Z")).rejects.toMatchObject({ status: 400 });
+    await create("2099-06-30T23:30:00+01:00");
+    expect((await client.fetchScheduledTransfers(key)).scheduledTransfers).toMatchObject([
+      { month_end_offset: 0, scheduled_for: "2099-06-30T23:30:00+01:00" },
+    ]);
+  });
 });
