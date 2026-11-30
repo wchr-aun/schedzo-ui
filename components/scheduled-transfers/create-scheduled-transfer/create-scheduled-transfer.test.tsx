@@ -76,9 +76,13 @@ describe("CreateScheduledTransfer", () => {
 
     fireEvent.click(screen.getByLabelText("Interval"));
     fireEvent.click(screen.getByRole("option", { name: "Weekly" }));
-    const date = screen.getByLabelText("UK date");
-    expect(date).toHaveValue("2026-10-01");
-    expect(date).toHaveAttribute("min", "2026-10-01");
+    expect(screen.getByLabelText("Day of week")).toHaveTextContent("Thursday");
+
+    fireEvent.click(screen.getByLabelText("Interval"));
+    fireEvent.click(screen.getByRole("option", { name: "Daily" }));
+    expect(screen.queryByLabelText("Day of week")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Day of month")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("UK time")).toHaveValue("09:30");
   });
 
   it("lists days 1 to 28 followed by days counted from the month end", () => {
@@ -97,29 +101,26 @@ describe("CreateScheduledTransfer", () => {
     ]);
   });
 
-  it("does not submit a scheduled transfer in the past", () => {
-    vi.useFakeTimers();
+  it("starts a daily transfer tomorrow when today's time has passed", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.setSystemTime(new Date("2026-10-01T08:30:00Z"));
+    fetchMock.mockResolvedValue(response());
     render(createScheduledTransfer());
 
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "Schedule a transfer",
-      }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Schedule a transfer" }));
     fireEvent.click(screen.getByLabelText("Interval"));
     fireEvent.click(screen.getByRole("option", { name: "Daily" }));
-    const date = screen.getByLabelText("UK date");
-    fireEvent.change(date, { target: { value: "2026-09-30" } });
-    fireEvent.change(screen.getByLabelText("Amount (pence)"), {
-      target: { value: "100" },
-    });
-    fireEvent.submit(date.closest("form")!);
+    fireEvent.change(screen.getByLabelText("UK time"), { target: { value: "09:00" } });
+    fireEvent.change(screen.getByLabelText("Amount (pence)"), { target: { value: "100" } });
 
-    expect(
-      screen.getByText("Date and time must not be in the past."),
-    ).toHaveAttribute("role", "alert");
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.getByText("2 October 2026 - 09:00 UK")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Create scheduled transfer" }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toMatchObject({
+      datetime: "2026-10-02T09:00:00+01:00",
+      interval: "daily",
+    });
   });
 
   it("expands the form and creates a transfer using UK local time", async () => {
@@ -143,9 +144,7 @@ describe("CreateScheduledTransfer", () => {
     expect(interval).toHaveAttribute("aria-expanded", "false");
     expect(interval).toHaveTextContent("Weekly");
 
-    fireEvent.change(screen.getByLabelText("UK date"), {
-      target: { value: "2026-10-01" },
-    });
+    expect(screen.getByLabelText("Day of week")).toHaveTextContent("Thursday");
     fireEvent.change(screen.getByLabelText("UK time"), {
       target: { value: "10:30" },
     });

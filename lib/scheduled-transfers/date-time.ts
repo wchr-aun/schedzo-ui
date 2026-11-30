@@ -1,4 +1,4 @@
-import type { MonthEndOffset, MonthlyDay } from "./types";
+import type { MonthEndOffset, MonthlyDay, ScheduledTransfer, ScheduleInterval, TransferSchedule, Weekday } from "./types";
 
 const ukDateTimeFormatter = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Europe/London",
@@ -67,30 +67,51 @@ export function getMonthEndOffset(day: MonthlyDay): MonthEndOffset | null {
 
 // Days 29–31 are expressed from the month end so every month has the chosen day.
 export function getMonthlyDayForUkDate(ukDate: string): MonthlyDay {
-  const [year, month, day] = ukDate.slice(0, 10).split("-").map(Number);
-  if (day <= 28) return `day-${day}`;
-  return `end-${(new Date(Date.UTC(year, month, 0)).getUTCDate() - day) as MonthEndOffset}`;
+  const day = Number(ukDate.slice(8, 10));
+  return day <= 28 ? `day-${day}` : `end-${(getDaysInUkMonth(ukDate) - day) as MonthEndOffset}`;
 }
 
-export function getTransferMonthlyDay(scheduledFor: string, monthEndOffset?: MonthEndOffset | null): MonthlyDay {
-  return monthEndOffset == null
-    ? `day-${Number(getUkDateTimeInput(scheduledFor).slice(8, 10))}`
-    : `end-${monthEndOffset}`;
+export function getWeekdayForUkDate(ukDate: string): Weekday {
+  return `${new Date(`${ukDate.slice(0, 10)}T00:00:00Z`).getUTCDay()}` as Weekday;
 }
 
-export function getNextMonthlyUkDateTime(after: Date, day: MonthlyDay, time: string) {
+export function getScheduleForUkDate(interval: ScheduleInterval, ukDate: string): TransferSchedule {
+  switch (interval) {
+    case "daily": return { interval };
+    case "weekly": return { interval, weekday: getWeekdayForUkDate(ukDate) };
+    case "monthly": return { interval, day: getMonthlyDayForUkDate(ukDate) };
+  }
+}
+
+// The saved repeat rule, or null for an interval this UI cannot edit.
+export function getTransferSchedule(transfer: Pick<ScheduledTransfer, "interval" | "month_end_offset" | "scheduled_for">): TransferSchedule | null {
+  const ukDate = getUkDateTimeInput(transfer.scheduled_for).slice(0, 10);
+  if (!ukDate) return null;
+
+  switch (transfer.interval) {
+    case "daily":
+    case "weekly":
+      return getScheduleForUkDate(transfer.interval, ukDate);
+    case "monthly":
+      return {
+        interval: "monthly",
+        day: transfer.month_end_offset == null ? `day-${Number(ukDate.slice(8, 10))}` : `end-${transfer.month_end_offset}`,
+      };
+    default:
+      return null;
+  }
+}
+
+export function getNextScheduledUkDateTime(after: Date, schedule: TransferSchedule, time: string) {
   if (!/^\d{2}:\d{2}$/.test(time)) return null;
 
-  const offset = getMonthEndOffset(day);
-  const [year, month] = formatInUk(after).slice(0, 7).split("-").map(Number);
+  const start = formatInUk(after).slice(0, 10);
+  // Look far enough ahead to skip a missing day, such as 31st in a short month, or a spring clock gap.
+  const days = { daily: 3, weekly: 15, monthly: 124 }[schedule.interval];
+  for (let index = 0; index < days; index++) {
+    const ukDate = addUkDays(start, index);
+    if (!isScheduledUkDate(ukDate, schedule)) continue;
 
-  // The current month may have passed or lack the day, and the next may have a spring clock gap.
-  for (let monthsAhead = 0; monthsAhead <= 3; monthsAhead++) {
-    const lastDay = new Date(Date.UTC(year, month + monthsAhead, 0));
-    const date = offset === null ? Number(day.slice(4)) : lastDay.getUTCDate() - offset;
-    if (date > lastDay.getUTCDate()) continue;
-
-    const ukDate = `${lastDay.toISOString().slice(0, 7)}-${String(date).padStart(2, "0")}`;
     const datetime = getUkDateTime(`${ukDate}T${time}`, after);
     if (datetime) return datetime;
   }
@@ -98,11 +119,47 @@ export function getNextMonthlyUkDateTime(after: Date, day: MonthlyDay, time: str
   return null;
 }
 
-// Keeps a rescheduled transfer in the pending occurrence's month when possible, so skipped months stay skipped.
-export function getRescheduledMonthlyUkDateTime(scheduledFor: string, day: MonthlyDay, time: string, now: Date) {
-  const monthStart = getUkDateTime(`${getUkDateTimeInput(scheduledFor).slice(0, 7)}-01T00:00`);
-  const after = monthStart ? Math.max(now.getTime(), Date.parse(monthStart) - 1) : now.getTime();
-  return getNextMonthlyUkDateTime(new Date(after), day, time);
+// Keeps a rescheduled transfer in the pending occurrence's day, week, or month when that is still ahead,
+// so skipped occurrences stay skipped.
+export function getRescheduledUkDateTime(scheduledFor: string, schedule: TransferSchedule, time: string, now: Date) {
+  const pendingDate = getUkDateTimeInput(scheduledFor).slice(0, 10);
+  let after = now.getTime();
+
+  if (pendingDate) {
+    const periodStart = schedule.interval === "daily"
+      ? pendingDate
+      : schedule.interval === "weekly"
+        ? addUkDays(pendingDate, -((Number(getWeekdayForUkDate(pendingDate)) + 6) % 7))
+        : `${pendingDate.slice(0, 7)}-01`;
+    const start = getUkDateTime(`${periodStart}T00:00`);
+    if (start) after = Math.max(after, Date.parse(start) - 1);
+  }
+
+  return getNextScheduledUkDateTime(new Date(after), schedule, time);
+}
+
+function isScheduledUkDate(ukDate: string, schedule: TransferSchedule) {
+  switch (schedule.interval) {
+    case "daily":
+      return true;
+    case "weekly":
+      return getWeekdayForUkDate(ukDate) === schedule.weekday;
+    case "monthly": {
+      const offset = getMonthEndOffset(schedule.day);
+      const day = Number(ukDate.slice(8, 10));
+      return offset === null ? day === Number(schedule.day.slice(4)) : day === getDaysInUkMonth(ukDate) - offset;
+    }
+  }
+}
+
+function addUkDays(ukDate: string, days: number) {
+  const [year, month, day] = ukDate.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
+}
+
+function getDaysInUkMonth(ukDate: string) {
+  const [year, month] = ukDate.split("-").map(Number);
+  return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
 
 function formatDisplayDate(date: Date, timeZone?: string) {

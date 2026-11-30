@@ -449,6 +449,48 @@ describe("ScheduledTransfers", () => {
     );
   });
 
+  it("moves a weekly transfer to another day in the pending week", async () => {
+    vi.setSystemTime(new Date("2026-11-30T12:00:00Z"));
+    // Wednesday 9 December, after a skip.
+    const weekly = { ...transfer, interval: "weekly", scheduled_for: "2026-12-09T09:30:00Z" };
+    const datetime = "2026-12-11T09:30:00+00:00";
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(scheduledTransfersPage([weekly])))
+      .mockResolvedValueOnce(jsonResponse(scheduledTransfersPage([weekly])))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(jsonResponse(scheduledTransfersPage([{ ...weekly, transfer_id: "transfer_2", scheduled_for: datetime }])));
+
+    render(scheduledTransfers());
+    fireEvent.click(await screen.findByRole("button", { name: "Show details for transfer transfer_1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit transfer transfer_1" }));
+    expect(screen.getByLabelText("Day of week")).toHaveTextContent("Wednesday");
+    fireEvent.click(screen.getByLabelText("Day of week"));
+    fireEvent.click(screen.getByRole("option", { name: "Friday" }));
+    expect(screen.getByText(/Next transfer:/)).toHaveTextContent("11 December 2026 - 09:30 UK");
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(await screen.findByRole("button", { name: "Show details for transfer transfer_2" })).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      3,
+      "/api/accounts/acc_123/pots/pot_456/scheduled-transfers/setup_1",
+      expect.objectContaining({ method: "PATCH", body: JSON.stringify({ datetime }) }),
+    );
+  });
+
+  it("only offers a time when editing a daily transfer", async () => {
+    vi.setSystemTime(new Date("2026-11-30T12:00:00Z"));
+    const daily = { ...transfer, interval: "daily", scheduled_for: "2026-12-02T09:30:00Z" };
+    fetchMock.mockResolvedValueOnce(jsonResponse(scheduledTransfersPage([daily])));
+
+    render(scheduledTransfers());
+    fireEvent.click(await screen.findByRole("button", { name: "Show details for transfer transfer_1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit transfer transfer_1" }));
+    expect(screen.queryByLabelText(/Day of/)).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("UK time"), { target: { value: "08:00" } });
+
+    expect(screen.getByText(/Next transfer:/)).toHaveTextContent("2 December 2026 - 08:00 UK");
+  });
+
   it("does not reschedule from a stale card after the transfer was skipped elsewhere", async () => {
     vi.setSystemTime(new Date("2026-09-15T12:00:00Z"));
     const successor = { ...transfer, transfer_id: "transfer_2", scheduled_for: "2026-11-01T09:30:00Z" };

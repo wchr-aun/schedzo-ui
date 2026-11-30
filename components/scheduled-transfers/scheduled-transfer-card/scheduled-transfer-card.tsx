@@ -9,9 +9,9 @@ import {InlineMessage} from "@/components/ui/inline-message/inline-message";
 import {Money} from "@/components/ui/money/money";
 import {Select} from "@/components/ui/select/select";
 import {StatusBadge} from "@/components/ui/status-badge/status-badge";
-import {getMonthEndOffset, getRescheduledMonthlyUkDateTime, getScheduledDateTimes, getTimeUntil, getTransferMonthlyDay, getUkDateTime, getUkDateTimeInput} from "@/lib/scheduled-transfers/date-time";
+import {getMonthEndOffset, getRescheduledUkDateTime, getScheduledDateTimes, getTimeUntil, getTransferSchedule, getUkDateTimeInput} from "@/lib/scheduled-transfers/date-time";
 import {getDifferingUuidSections} from "@/lib/scheduled-transfers/id-sections";
-import {getMonthlyDayOptions, getTransferRecurrence} from "@/lib/scheduled-transfers/recurrence";
+import {getMonthlyDayOptions, getTransferRecurrence, weekdayOptions} from "@/lib/scheduled-transfers/recurrence";
 import type {ScheduledTransfer, ScheduledTransferUpdate} from "@/lib/scheduled-transfers/types";
 import styles from "./scheduled-transfer-card.module.css";
 
@@ -231,25 +231,19 @@ function EditTransferForm({
   transfer: ScheduledTransfer;
 }) {
   const { isMoneyHidden } = useMoneyVisibility();
-  const [initial] = useState(() => {
-    const dateTime = getUkDateTimeInput(transfer.scheduled_for);
-    return {
-      amount: Math.abs(transfer.amount),
-      date: dateTime.slice(0, 10),
-      monthlyDay: getTransferMonthlyDay(transfer.scheduled_for, transfer.month_end_offset),
-      time: dateTime.slice(11),
-    };
-  });
+  const [initial] = useState(() => ({
+    amount: Math.abs(transfer.amount),
+    schedule: getTransferSchedule(transfer),
+    time: getUkDateTimeInput(transfer.scheduled_for).slice(11),
+  }));
   const [amount, setAmount] = useState(isMoneyHidden ? "" : String(initial.amount));
   const [amountWasHidden, setAmountWasHidden] = useState(isMoneyHidden);
-  const [date, setDate] = useState(initial.date);
-  const [monthlyDay, setMonthlyDay] = useState(initial.monthlyDay);
+  const [schedule, setSchedule] = useState(initial.schedule);
   const [time, setTime] = useState(initial.time);
   const [now, setNow] = useState(() => new Date());
   const [error, setError] = useState<string>();
   const formId = useId();
   const hintId = `${formId}-hint`;
-  const isMonthly = transfer.interval === "monthly";
 
   // Never leave the saved amount in the input after money is hidden.
   if (amountWasHidden !== isMoneyHidden) {
@@ -257,12 +251,11 @@ function EditTransferForm({
     setAmount(isMoneyHidden ? "" : String(initial.amount));
   }
 
-  const scheduleChanged = time !== initial.time || (isMonthly ? monthlyDay !== initial.monthlyDay : date !== initial.date);
-  const nextDateTime = !scheduleChanged
-    ? transfer.scheduled_for
-    : isMonthly
-      ? getRescheduledMonthlyUkDateTime(transfer.scheduled_for, monthlyDay, time, now)
-      : getUkDateTime(`${date}T${time}`, now);
+  const scheduleChanged = schedule !== null &&
+    (time !== initial.time || JSON.stringify(schedule) !== JSON.stringify(initial.schedule));
+  const nextDateTime = schedule && scheduleChanged
+    ? getRescheduledUkDateTime(transfer.scheduled_for, schedule, time, now)
+    : transfer.scheduled_for;
 
   function changeSchedule(update: () => void) {
     update();
@@ -284,23 +277,22 @@ function EditTransferForm({
       }
       update.amount = amountInPence;
     }
-    if (scheduleChanged) {
-      const submittedAt = new Date();
-      const datetime = isMonthly
-        ? getRescheduledMonthlyUkDateTime(transfer.scheduled_for, monthlyDay, time, submittedAt)
-        : getUkDateTime(`${date}T${time}`, submittedAt);
+    if (schedule && scheduleChanged) {
+      const datetime = getRescheduledUkDateTime(transfer.scheduled_for, schedule, time, new Date());
       if (!datetime) {
-        setError(isMonthly ? "Enter a valid UK time." : "Enter a valid future UK date and time.");
+        setError("Enter a valid UK time.");
         return;
       }
       update.datetime = datetime;
     }
-    if (isMonthly) {
-      const monthEndOffset = getMonthEndOffset(monthlyDay);
+    if (schedule?.interval === "monthly") {
+      const monthEndOffset = getMonthEndOffset(schedule.day);
       if (monthEndOffset !== (transfer.month_end_offset ?? null)) update.month_end_offset = monthEndOffset;
     }
     if (Object.keys(update).length === 0) {
-      setError(`Change the amount, ${isMonthly ? "day" : "date"}, or time before saving.`);
+      setError(!schedule
+        ? "Change the amount before saving."
+        : `Change the amount, ${schedule.interval === "daily" ? "" : "day, "}or time before saving.`);
       return;
     }
 
@@ -312,49 +304,50 @@ function EditTransferForm({
       <p id={hintId} className={styles.editHint}>
         Changes apply to this transfer and future repeats.
       </p>
-      <div className={styles.editField}>
-        {isMonthly ? (
+      {schedule?.interval === "monthly" ? (
+        <div className={styles.editField}>
           <Select
             id={`${formId}-day`}
             label="Day of month"
             name="day"
-            onChange={(value) => changeSchedule(() => setMonthlyDay(value))}
-            options={getMonthlyDayOptions(initial.monthlyDay)}
-            value={monthlyDay}
+            onChange={(day) => changeSchedule(() => setSchedule({ interval: "monthly", day }))}
+            options={getMonthlyDayOptions(initial.schedule?.interval === "monthly" ? initial.schedule.day : schedule.day)}
+            value={schedule.day}
           />
-        ) : (
-          <>
-            <label htmlFor={`${formId}-date`}>UK date</label>
-            <input
-              id={`${formId}-date`}
-              type="date"
-              value={date}
-              aria-describedby={`${formId}-next`}
-              onChange={(event) => changeSchedule(() => setDate(event.target.value))}
-              disabled={busy}
-            />
-          </>
-        )}
-      </div>
-      <div className={styles.editField}>
-        <label htmlFor={`${formId}-time`}>UK time</label>
-        <input
-          id={`${formId}-time`}
-          type="time"
-          step="60"
-          value={time}
-          aria-describedby={`${formId}-next`}
-          onChange={(event) => changeSchedule(() => setTime(event.target.value))}
-          disabled={busy}
-        />
-      </div>
+        </div>
+      ) : schedule?.interval === "weekly" ? (
+        <div className={styles.editField}>
+          <Select
+            id={`${formId}-weekday`}
+            label="Day of week"
+            name="weekday"
+            onChange={(weekday) => changeSchedule(() => setSchedule({ interval: "weekly", weekday }))}
+            options={weekdayOptions}
+            value={schedule.weekday}
+          />
+        </div>
+      ) : null}
+      {schedule ? (
+        <div className={`${styles.editField}${schedule.interval === "daily" ? ` ${styles.editWide}` : ""}`}>
+          <label htmlFor={`${formId}-time`}>UK time</label>
+          <input
+            id={`${formId}-time`}
+            type="time"
+            step="60"
+            value={time}
+            aria-describedby={`${formId}-next`}
+            onChange={(event) => changeSchedule(() => setTime(event.target.value))}
+            disabled={busy}
+          />
+        </div>
+      ) : null}
       <TransferTimePreview
         id={`${formId}-next`}
         className={styles.editPreview}
         datetime={nextDateTime}
         label="Next transfer"
       />
-      <div className={`${styles.editField} ${styles.editAmount}`}>
+      <div className={`${styles.editField} ${styles.editWide}`}>
         <label htmlFor={`${formId}-amount`}>Amount (pence)</label>
         <AmountInput
           id={`${formId}-amount`}

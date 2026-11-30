@@ -9,10 +9,10 @@ import {TransferTimePreview} from "@/components/scheduled-transfers/transfer-tim
 import {Button} from "@/components/ui/button/button";
 import {InlineMessage} from "@/components/ui/inline-message/inline-message";
 import {Select} from "@/components/ui/select/select";
-import {getEarliestUkDateTime, getMonthEndOffset, getMonthlyDayForUkDate, getNextMonthlyUkDateTime, getUkDateTime, getUkDateTimeInput} from "@/lib/scheduled-transfers/date-time";
+import {getEarliestUkDateTime, getMonthEndOffset, getMonthlyDayForUkDate, getNextScheduledUkDateTime, getUkDateTimeInput, getWeekdayForUkDate} from "@/lib/scheduled-transfers/date-time";
 import {getScheduledTransfersKey, isScheduledTransfersKey,} from "@/lib/scheduled-transfers/keys";
-import {monthlyDayOptions} from "@/lib/scheduled-transfers/recurrence";
-import type {MonthlyDay} from "@/lib/scheduled-transfers/types";
+import {monthlyDayOptions, weekdayOptions} from "@/lib/scheduled-transfers/recurrence";
+import type {MonthlyDay, TransferSchedule, Weekday} from "@/lib/scheduled-transfers/types";
 import {type FormEvent, useEffect, useState} from "react";
 import {useSWRConfig} from "swr";
 import styles from "./create-scheduled-transfer.module.css";
@@ -53,8 +53,8 @@ export function CreateScheduledTransfer({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [now, setNow] = useState<Date | null>(null);
   const [interval, setInterval] = useState<Interval>("monthly");
-  const [date, setDate] = useState("");
   const [monthlyDay, setMonthlyDay] = useState<MonthlyDay>("day-1");
+  const [weekday, setWeekday] = useState<Weekday>("1");
   const [time, setTime] = useState("");
   const [transferType, setTransferType] = useState<TransferType>(initialTransferType);
   const [amount, setAmount] = useState(initialAmount);
@@ -66,21 +66,24 @@ export function CreateScheduledTransfer({
     applyDefaultSchedule(new Date());
   }, []);
 
-  const isMonthly = interval === "monthly";
-  const monthEndOffset = isMonthly ? getMonthEndOffset(monthlyDay) : null;
+  const schedule: TransferSchedule = interval === "monthly"
+    ? { interval, day: monthlyDay }
+    : interval === "weekly" ? { interval, weekday } : { interval };
+  const monthEndOffset = interval === "monthly" ? getMonthEndOffset(monthlyDay) : null;
   // Include the current instant so the default next-minute time can run today.
-  const ukDateTime = isMonthly
-    ? now && getNextMonthlyUkDateTime(new Date(now.getTime() - 1), monthlyDay, time)
-    : getUkDateTime(`${date}T${time}`);
-  const minimumDate = now ? getEarliestUkDateTime(now).slice(0, 10) : "";
+  const ukDateTime = now && getNextScheduledUkDateTime(new Date(now.getTime() - 1), schedule, time);
 
   // The schedule defaults to the next minute, so the first transfer can run today.
   function applyDefaultSchedule(now: Date) {
     const earliest = getEarliestUkDateTime(now);
     setNow(now);
-    setDate(earliest.slice(0, 10));
-    setMonthlyDay(getMonthlyDayForUkDate(earliest));
+    setScheduleDate(earliest);
     setTime(earliest.slice(11));
+  }
+
+  function setScheduleDate(ukDate: string) {
+    setMonthlyDay(getMonthlyDayForUkDate(ukDate));
+    setWeekday(getWeekdayForUkDate(ukDate));
   }
 
   function resetFields() {
@@ -98,11 +101,7 @@ export function CreateScheduledTransfer({
   // Carry the first transfer date across intervals.
   function changeInterval(value: Interval) {
     changeSchedule(() => {
-      if (value === "monthly" && !isMonthly && date) {
-        setMonthlyDay(getMonthlyDayForUkDate(date));
-      } else if (value !== "monthly" && isMonthly && ukDateTime) {
-        setDate(getUkDateTimeInput(ukDateTime).slice(0, 10));
-      }
+      if (ukDateTime) setScheduleDate(getUkDateTimeInput(ukDateTime));
       setInterval(value);
     });
   }
@@ -127,23 +126,16 @@ export function CreateScheduledTransfer({
     const amountInPence = Number(amount);
 
     if (!datetime) {
-      setMessage({
-        kind: "error",
-        text: isMonthly
-          ? "Choose a valid UK time for the first transfer."
-          : "Enter a valid UK date and time.",
-      });
+      setMessage({ kind: "error", text: "Choose a valid UK time for the first transfer." });
       return;
     }
 
     const submittedAt = Date.now();
     if (new Date(datetime).getTime() < submittedAt) {
-      if (isMonthly) setNow(new Date(submittedAt));
+      setNow(new Date(submittedAt));
       setMessage({
         kind: "error",
-        text: isMonthly
-          ? "The first transfer time has passed. Review the new date and submit again."
-          : "Date and time must not be in the past.",
+        text: "The first transfer time has passed. Review the new date and submit again.",
       });
       return;
     }
@@ -209,8 +201,8 @@ export function CreateScheduledTransfer({
           id="scheduled-transfer-form"
           onSubmit={handleSubmit}
         >
-          <div className={styles.field}>
-            {isMonthly ? (
+          {interval === "monthly" ? (
+            <div className={styles.field}>
               <Select
                 id="scheduled-transfer-day"
                 label="Day of month"
@@ -219,23 +211,21 @@ export function CreateScheduledTransfer({
                 options={monthlyDayOptions}
                 value={monthlyDay}
               />
-            ) : (
-              <>
-                <label htmlFor="scheduled-transfer-date">UK date</label>
-                <input
-                  id="scheduled-transfer-date"
-                  type="date"
-                  min={minimumDate}
-                  value={date}
-                  aria-describedby="scheduled-transfer-first-run"
-                  onChange={(event) => changeSchedule(() => setDate(event.target.value))}
-                  required
-                />
-              </>
-            )}
-          </div>
+            </div>
+          ) : interval === "weekly" ? (
+            <div className={styles.field}>
+              <Select
+                id="scheduled-transfer-weekday"
+                label="Day of week"
+                name="weekday"
+                onChange={(value) => changeSchedule(() => setWeekday(value))}
+                options={weekdayOptions}
+                value={weekday}
+              />
+            </div>
+          ) : null}
 
-          <div className={styles.field}>
+          <div className={`${styles.field}${interval === "daily" ? ` ${styles.fullRow}` : ""}`}>
             <label htmlFor="scheduled-transfer-time">UK time</label>
             <input
               id="scheduled-transfer-time"

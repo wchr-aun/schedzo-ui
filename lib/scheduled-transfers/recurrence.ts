@@ -1,4 +1,4 @@
-import type { MonthEndOffset, MonthlyDay } from "./types";
+import type { MonthEndOffset, MonthlyDay, Weekday } from "./types";
 
 export const monthEndLabels = [
   "Last day",
@@ -21,6 +21,16 @@ export function getMonthlyDayOptions(current: MonthlyDay) {
   if (monthlyDayOptions.some((option) => option.value === current)) return monthlyDayOptions;
   return [...monthlyDayOptions.slice(0, 28), fixedDayOption(Number(current.slice(4))), ...monthlyDayOptions.slice(28)];
 }
+
+export const weekdayOptions = [
+  { label: "Monday", value: "1" },
+  { label: "Tuesday", value: "2" },
+  { label: "Wednesday", value: "3" },
+  { label: "Thursday", value: "4" },
+  { label: "Friday", value: "5" },
+  { label: "Saturday", value: "6" },
+  { label: "Sunday", value: "0" },
+] as const satisfies readonly { label: string; value: Weekday }[];
 
 function formatOrdinal(day: number) {
   const suffix = day >= 11 && day <= 13 ? "th" : (["th", "st", "nd", "rd"][day % 10] ?? "th");

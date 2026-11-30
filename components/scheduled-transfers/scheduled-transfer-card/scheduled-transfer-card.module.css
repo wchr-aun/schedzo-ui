@@ -149,7 +149,7 @@
 
 .editHint,
 .editPreview,
-.editAmount,
+.editWide,
 .editError,
 .editActions {
   grid-column: 1 / -1;
