@@ -259,8 +259,10 @@ function EditTransferForm({
     const amount = Number(amountInput);
     const update: ScheduledTransferUpdate = {};
 
-    if (isMoneyHidden ? amountInput !== "" : amount !== initialAmount) {
-      if (!Number.isSafeInteger(amount) || amount <= 0) {
+    // An unparseable number reads as "", which would otherwise mean "keep the hidden amount".
+    const amountInvalid = (event.currentTarget.elements.namedItem("amount") as HTMLInputElement).validity.badInput;
+    if (amountInvalid || (isMoneyHidden ? amountInput !== "" : amount !== initialAmount)) {
+      if (amountInvalid || !Number.isSafeInteger(amount) || amount <= 0) {
         setError("Enter a positive whole number of pence.");
         return;
       }

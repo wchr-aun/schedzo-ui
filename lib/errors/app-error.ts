@@ -16,7 +16,7 @@ export class AppError extends Error {
 function errorMessage(source: ErrorSource, operation: ErrorOperation, code: string, status?: number) {
   if (source === "frontend" && code === "preference_restore_failed") return "Frontend error: Could not restore saved preferences. Default settings are being used.";
   if (source === "frontend" && code === "preference_save_failed") return "Frontend error: Could not save your preferences. Your changes still apply for this visit.";
-  if (code === "pending_transfer_changed") return "The transfer list has changed. Check the updated schedule before skipping.";
+  if (code === "pending_transfer_changed") return `The transfer list has changed. Check the updated schedule before ${operation === "edit the scheduled transfer" ? "editing" : "skipping"}.`;
   if (source === "frontend") return `Frontend error: Could not ${operation}. Try reloading the page.`;
   if (source === "connection") return `Connection error: Could not ${operation}. Check your connection and try again.`;
   if (status === 401) return "Backend error: Your session has expired. Please log in again.";
