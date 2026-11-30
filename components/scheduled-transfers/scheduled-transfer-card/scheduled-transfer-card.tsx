@@ -241,6 +241,7 @@ function EditTransferForm({
   const monthEndOffset = isMonthly ? getMonthEndOffset(monthlyRepeat) : null;
 
   function changeMonthlyRepeat(value: typeof monthlyRepeat) {
+    if (value === monthlyRepeat) return;
     const offset = getMonthEndOffset(value);
     setMonthlyRepeat(value);
     setError(undefined);

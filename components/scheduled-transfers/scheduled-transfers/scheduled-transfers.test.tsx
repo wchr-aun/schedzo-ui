@@ -432,6 +432,20 @@ describe("ScheduledTransfers", () => {
     );
   });
 
+  it("keeps a manual date when the current monthly repeat is picked again", async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(scheduledTransfersPage([transfer])));
+
+    render(scheduledTransfers());
+    fireEvent.click(await screen.findByRole("button", { name: "Show details for transfer transfer_1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit transfer transfer_1" }));
+    const dateTime = screen.getByLabelText("UK date and time");
+    fireEvent.change(dateTime, { target: { value: "2026-10-02T10:30" } });
+    fireEvent.click(screen.getByLabelText("Monthly repeat"));
+    fireEvent.click(screen.getByRole("option", { name: "Same date each month" }));
+
+    expect(dateTime).toHaveValue("2026-10-02T10:30");
+  });
+
   it("does not reschedule from a stale card after the transfer was skipped elsewhere", async () => {
     vi.setSystemTime(new Date("2026-09-15T12:00:00Z"));
     const successor = { ...transfer, transfer_id: "transfer_2", scheduled_for: "2026-11-01T09:30:00Z" };
