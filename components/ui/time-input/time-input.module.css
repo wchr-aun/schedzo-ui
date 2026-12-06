@@ -9,7 +9,7 @@
   appearance: none;
 }
 
-/* Desktop Chromium: hide only the native icon so its hit area and focus ring stay under the drawn chevron. */
+/* Desktop Chromium: hide only the native icon so its hit area and focus ring stay under the drawn clock. */
 .input::-webkit-calendar-picker-indicator {
   width: 20px;
   height: 20px;
@@ -19,15 +19,13 @@
   cursor: pointer;
 }
 
-.control::after {
+.icon {
   position: absolute;
-  top: calc(50% - 5px);
+  top: 50%;
   right: var(--space-3);
-  width: 8px;
-  height: 8px;
-  border-right: 2px solid var(--color-text);
-  border-bottom: 2px solid var(--color-text);
-  content: "";
+  display: flex;
+  color: var(--color-text);
+  font-size: 1.125rem;
   pointer-events: none;
-  transform: translateY(-2px) rotate(45deg);
+  transform: translateY(-50%);
 }
