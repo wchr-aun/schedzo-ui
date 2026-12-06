@@ -1,4 +1,4 @@
-import { readScheduleRequest } from "@/lib/scheduled-transfers/request.server";
+import { readJsonRequest } from "@/lib/http/json-request.server";
 import { apiError } from "@/lib/errors/api-error.server";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
@@ -333,7 +333,7 @@ export async function POST(request: Request, context: RouteContext) {
     );
   }
 
-  const parsed = await readScheduleRequest(request);
+  const parsed = await readJsonRequest(request);
   if ("error" in parsed) return apiError({ error: parsed.error }, { status: parsed.status });
   const payload = parsed.payload;
 

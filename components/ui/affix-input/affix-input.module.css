@@ -1,0 +1,56 @@
+.control {
+  display: grid;
+  align-items: center;
+}
+
+.control > * {
+  grid-area: 1 / 1;
+}
+
+.control input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--space-2) 10px;
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-control);
+  color: var(--color-text);
+  background: var(--color-surface);
+  font: inherit;
+}
+
+.control input:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 3px;
+}
+
+.control input:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.hasPrefix input {
+  padding-left: 1.75rem;
+}
+
+.hasSuffix input {
+  padding-right: 2rem;
+}
+
+.prefix,
+.suffix {
+  z-index: 1;
+  color: var(--color-text-muted);
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.prefix {
+  justify-self: start;
+  margin-left: 10px;
+}
+
+.suffix {
+  justify-self: end;
+  margin-right: 10px;
+}
