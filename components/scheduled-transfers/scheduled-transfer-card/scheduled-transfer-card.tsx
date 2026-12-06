@@ -8,6 +8,7 @@ import {Button} from "@/components/ui/button/button";
 import {InlineMessage} from "@/components/ui/inline-message/inline-message";
 import {Money} from "@/components/ui/money/money";
 import {Select} from "@/components/ui/select/select";
+import {TimeInput} from "@/components/ui/time-input/time-input";
 import {StatusBadge} from "@/components/ui/status-badge/status-badge";
 import {getMonthEndOffset, getRescheduledUkDateTime, getScheduledDateTimes, getTimeUntil, getTransferSchedule, getUkDateTimeInput} from "@/lib/scheduled-transfers/date-time";
 import {getDifferingUuidSections} from "@/lib/scheduled-transfers/id-sections";
@@ -330,9 +331,8 @@ function EditTransferForm({
       {schedule ? (
         <div className={`${styles.editField}${schedule.interval === "daily" ? ` ${styles.editWide}` : ""}`}>
           <label htmlFor={`${formId}-time`}>UK time</label>
-          <input
+          <TimeInput
             id={`${formId}-time`}
-            type="time"
             step="60"
             value={time}
             aria-describedby={`${formId}-next`}
