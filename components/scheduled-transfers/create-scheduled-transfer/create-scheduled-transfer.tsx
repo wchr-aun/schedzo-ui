@@ -9,6 +9,7 @@ import {TransferTimePreview} from "@/components/scheduled-transfers/transfer-tim
 import {Button} from "@/components/ui/button/button";
 import {InlineMessage} from "@/components/ui/inline-message/inline-message";
 import {Select} from "@/components/ui/select/select";
+import {TimeInput} from "@/components/ui/time-input/time-input";
 import {getEarliestUkDateTime, getMonthEndOffset, getMonthlyDayForUkDate, getNextScheduledUkDateTime, getUkDateTimeInput, getWeekdayForUkDate} from "@/lib/scheduled-transfers/date-time";
 import {getScheduledTransfersKey, isScheduledTransfersKey,} from "@/lib/scheduled-transfers/keys";
 import {monthlyDayOptions, weekdayOptions} from "@/lib/scheduled-transfers/recurrence";
@@ -227,9 +228,8 @@ export function CreateScheduledTransfer({
 
           <div className={`${styles.field}${interval === "daily" ? ` ${styles.fullRow}` : ""}`}>
             <label htmlFor="scheduled-transfer-time">UK time</label>
-            <input
+            <TimeInput
               id="scheduled-transfer-time"
-              type="time"
               step="60"
               value={time}
               aria-describedby="scheduled-transfer-first-run"

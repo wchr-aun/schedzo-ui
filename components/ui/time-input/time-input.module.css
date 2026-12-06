@@ -1,0 +1,33 @@
+.control {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+
+/* Android Chrome draws its own arrow on the input unless appearance is removed. */
+.input {
+  appearance: none;
+}
+
+/* Desktop Chromium: hide only the native icon so its hit area and focus ring stay under the drawn chevron. */
+.input::-webkit-calendar-picker-indicator {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  background-image: none;
+  cursor: pointer;
+}
+
+.control::after {
+  position: absolute;
+  top: calc(50% - 5px);
+  right: var(--space-3);
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--color-text);
+  border-bottom: 2px solid var(--color-text);
+  content: "";
+  pointer-events: none;
+  transform: translateY(-2px) rotate(45deg);
+}
