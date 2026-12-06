@@ -2,15 +2,16 @@ import { Button } from "@/components/ui/button/button";
 import styles from "./pagination.module.css";
 
 type PaginationProps = {
+  label?: string;
   limit: number;
   offset: number;
   onChange: (offset: number) => void;
   total: number;
 };
 
-export function Pagination({ limit, offset, onChange, total }: PaginationProps) {
+export function Pagination({ label = "Scheduled transfers pages", limit, offset, onChange, total }: PaginationProps) {
   return (
-    <nav className={styles.pagination} aria-label="Scheduled transfers pages">
+    <nav className={styles.pagination} aria-label={label}>
       <Button
         type="button"
         disabled={offset === 0}

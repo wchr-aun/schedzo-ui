@@ -15,6 +15,10 @@ accounts and pots, and managing scheduled transfers.
   and status badges.
 - Skips the next occurrence of a recurring transfer and keeps the schedule active.
 - Cancels pending scheduled transfers.
+- Creates payment-triggered deposit rules that move a fixed amount or a
+  percentage of each incoming payment into an open pot, optionally filtered by
+  sender or reference text and a minimum payment. Rules can be edited or
+  deleted, and their deposit history is filterable by status and rule.
 - Shares authenticated client reads through SWR so identical requests are
   deduplicated across navigation.
 - Supports persistent light and dark themes, including the user's system theme
@@ -30,9 +34,11 @@ accounts and pots, and managing scheduled transfers.
 | `/demo` | Interactive console demo with simulated login and sample data |
 | `/demo/account/[accountId]` | Browse sample balances and pots |
 | `/demo/account/[accountId]/pot/[potId]` | Create, filter, paginate, skip, and cancel simulated scheduled transfers |
+| `/demo/payment-triggers` | Create, edit, and delete simulated payment-triggered deposit rules and browse sample history |
 | `/callback` | Validate OAuth callback parameters and complete login through the same-origin API |
 | `/console/account/[accountId]` | Show account balances and pots |
 | `/console/account/[accountId]/pot/[potId]` | Show a pot and create, filter, paginate, skip, or cancel scheduled transfers |
+| `/console/payment-triggers` | Create, edit, and delete payment-triggered deposit rules and view their deposit history |
 
 The live console only calls narrow, same-origin Route Handlers under `/api`. Those
 handlers read the JWT from the session cookie, send it to the configured backend

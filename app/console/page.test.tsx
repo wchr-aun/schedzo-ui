@@ -42,7 +42,7 @@ describe("ConsolePage", () => {
 
     expect(getCookie).toHaveBeenCalledWith("custom-session");
     expect(screen.getByText("Accounts for user_123")).toBeInTheDocument();
-    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.getByRole("link")).toHaveAttribute("href", "/console/payment-triggers");
   });
 });
 
