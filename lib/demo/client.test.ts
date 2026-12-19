@@ -2,6 +2,12 @@ import { describe, expect, it } from "vitest";
 import { getBalanceKey } from "@/lib/accounts/keys";
 import { getPotsKey } from "@/lib/pots/keys";
 import { getScheduledTransfersKey, getScheduledTransfersPageKey } from "@/lib/scheduled-transfers/keys";
+import {
+  PAYMENT_TRIGGERS_KEY,
+  getPaymentTriggerExecutionsPageKey,
+  getPaymentTriggerKey,
+  getPaymentTriggersPageKey,
+} from "@/lib/payment-triggers/keys";
 import { createDemoClient } from "./client";
 import { DEMO_ACCOUNT_ID, DEMO_JOINT_ACCOUNT_ID, demoAccounts, demoJointPots } from "./fixtures";
 
@@ -110,5 +116,51 @@ describe("demo account data", () => {
     const [next] = (await client.fetchScheduledTransfers(key)).scheduledTransfers;
     expect(next).toMatchObject({ month_end_offset: 1, status: "pending", scheduled_for: "2099-01-30T09:30:00Z" });
     expect(next.transfer_id).not.toBe(first.transfer_id);
+  });
+});
+
+describe("demo deposit rules", () => {
+  it("creates, edits and deletes rules without affecting another demo session", async () => {
+    const client = createDemoClient();
+    const otherSession = createDemoClient();
+    const activeKey = getPaymentTriggersPageKey(["active"], 0);
+    const before = await client.fetchPaymentTriggers(activeKey);
+
+    const created = await client.request(PAYMENT_TRIGGERS_KEY, {
+      method: "POST",
+      body: JSON.stringify({ account_id: DEMO_ACCOUNT_ID, pot_id: "pot_demo_hobbies", amount_type: "percentage", percentage: 5 }),
+    }, "create the deposit rule");
+    const rule = await created.json();
+    expect((await client.fetchPaymentTriggers(activeKey)).total).toBe(before.total + 1);
+
+    await client.request(getPaymentTriggerKey(rule.rule_id), {
+      method: "PATCH",
+      body: JSON.stringify({ amount_type: "fixed", amount: 700, match_text: "Acme" }),
+    }, "edit the deposit rule");
+    expect((await client.fetchPaymentTriggers(activeKey)).rules[0]).toMatchObject({
+      amount_type: "fixed", amount: 700, percentage: null, match_text: "Acme",
+    });
+
+    await client.request(getPaymentTriggerKey(rule.rule_id), { method: "DELETE" }, "delete the deposit rule");
+    await expect(client.request(getPaymentTriggerKey(rule.rule_id), {
+      method: "PATCH",
+      body: JSON.stringify({ amount: 800 }),
+    }, "edit the deposit rule")).rejects.toMatchObject({ status: 409 });
+    expect((await client.fetchPaymentTriggers(activeKey)).total).toBe(before.total);
+    expect((await otherSession.fetchPaymentTriggers(activeKey)).total).toBe(before.total);
+  });
+
+  it("rejects rules for closed pots and filters history by status and rule", async () => {
+    const client = createDemoClient();
+    await expect(client.request(PAYMENT_TRIGGERS_KEY, {
+      method: "POST",
+      body: JSON.stringify({ account_id: DEMO_ACCOUNT_ID, pot_id: "pot_demo_round_up", amount_type: "fixed", amount: 100 }),
+    }, "create the deposit rule")).rejects.toMatchObject({ status: 422 });
+
+    const all = await client.fetchPaymentTriggerExecutions(getPaymentTriggerExecutionsPageKey(["completed", "running", "failed", "unknown"], null, 0));
+    expect(new Set(all.executions.map((execution) => execution.status))).toEqual(new Set(["completed", "running", "failed", "unknown"]));
+    const ruleId = all.executions[0].rule_id;
+    const forRule = await client.fetchPaymentTriggerExecutions(getPaymentTriggerExecutionsPageKey(["completed"], ruleId, 0));
+    expect(forRule.executions.every((execution) => execution.rule_id === ruleId && execution.status === "completed")).toBe(true);
   });
 });

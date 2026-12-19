@@ -12,6 +12,8 @@ accounts and pots, and managing scheduled pot transfers.
 - `/console/account/[accountId]` displays an account balance and its pots.
 - `/console/account/[accountId]/pot/[potId]` displays a pot balance and supports listing,
   filtering, paginating, creating, and cancelling scheduled transfers.
+- `/console/payment-triggers` creates, lists, edits, and deletes payment-triggered
+  pot deposit rules and shows their deposit history, filterable by status and rule.
 - `/callback` validates OAuth `code` and `state` parameters and calls the
   same-origin callback API.
 - Route Handlers under `/api` validate requests and backend responses, then make
@@ -123,7 +125,8 @@ variants.
   - `components/landing/` for the project landing page and its previews.
   - `components/ui/icons/` for shared SVG icons.
   - Domain folders such as `components/accounts/`, `components/pots/`,
-    `components/auth/`, and `components/scheduled-transfers/` for feature-specific UI.
+    `components/auth/`, `components/scheduled-transfers/`, and
+    `components/payment-triggers/` for feature-specific UI.
 - Put non-React application logic under `lib/`, grouped by domain. Types,
   runtime validation, request clients, SWR keys, formatting, and date handling
   belong here rather than in component or route files.

@@ -5,6 +5,7 @@ import { getEarliestUkDateTime } from "@/lib/scheduled-transfers/date-time";
 import { getScheduledTransfersKey } from "@/lib/scheduled-transfers/keys";
 import { getScheduledTransferUpdate, isMonthEndSchedule } from "@/lib/scheduled-transfers/validation";
 import { demoAccounts, demoPotsByAccount, demoEmptyPotIds } from "./fixtures";
+import { createDemoPaymentTriggers, isDemoPaymentTriggerUrl } from "./payment-triggers";
 
 const demoStatuses = [...defaultScheduledTransferStatuses, "cancelled"];
 
@@ -46,6 +47,7 @@ export function createDemoClient(
 ): ConsoleClient {
   const transfers = new Map<string, ScheduledTransfer[]>();
   const editedDateTimes = new Map<string, string>();
+  const paymentTriggers = createDemoPaymentTriggers(now);
   let nextId = 0;
   for (const account of demoAccounts) {
     for (const pot of demoPotsByAccount[account.id].filter((pot) => !pot.deleted)) {
@@ -108,7 +110,10 @@ export function createDemoClient(
       const offset = Math.max(0, Number(parsed.searchParams.get("offset")) || 0);
       return { scheduledTransfers: structuredClone(filtered.slice(offset, offset + limit)), total: filtered.length, limit, offset };
     },
+    fetchPaymentTriggers: paymentTriggers.fetchRules,
+    fetchPaymentTriggerExecutions: paymentTriggers.fetchExecutions,
     request: async (url, init, operation) => {
+      if (isDemoPaymentTriggerUrl(url)) return paymentTriggers.request(url, init, operation);
       const { accountId, potId, transfersKey, setupId, skip } = potForUrl(url);
       const entries = transfers.get(transfersKey)!;
       if (init.method === "POST" && setupId && skip) {

@@ -2,7 +2,7 @@ let refreshInFlight: Promise<boolean> | undefined;
 let refreshGeneration = 0;
 
 function redirectSignedOutConsole() {
-  if (typeof window !== "undefined" && window.location.pathname.startsWith("/console/account/")) {
+  if (typeof window !== "undefined" && window.location.pathname.startsWith("/console/")) {
     window.location.replace("/console");
   }
 }

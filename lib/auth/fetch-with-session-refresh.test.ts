@@ -83,9 +83,9 @@ describe("fetchWithSessionRefresh", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it("redirects a private console page after refresh rejects the session", async () => {
+  it.each(["/console/account/acc_123", "/console/payment-triggers"])("redirects private console page %s after refresh rejects the session", async (pathname) => {
     const replace = vi.fn();
-    vi.stubGlobal("window", { location: { pathname: "/console/account/acc_123", replace } });
+    vi.stubGlobal("window", { location: { pathname, replace } });
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 401 }))
       .mockResolvedValueOnce(new Response(null, { status: 401 }));
     const { fetchWithSessionRefresh } = await import("./fetch-with-session-refresh");

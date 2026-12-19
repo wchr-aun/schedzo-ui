@@ -3,6 +3,7 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { LoginButton } from "@/components/auth/login-button/login-button";
 import { AccountsList } from "@/components/accounts/accounts-list/accounts-list";
+import { PaymentTriggersLink } from "@/components/payment-triggers/payment-triggers-link/payment-triggers-link";
 import { PageContainer } from "@/components/layout/page-container/page-container";
 import { Navbar } from "@/components/layout/navbar/navbar";
 import { Footer } from "@/components/layout/footer/footer";
@@ -11,6 +12,7 @@ import { MoneyVisibilityProvider } from "@/components/providers/money-visibility
 import { ConsoleClientContext } from "@/components/providers/console-client-provider";
 import { createDemoClient } from "@/lib/demo/client";
 import { DEMO_USER_ID } from "@/lib/demo/fixtures";
+import styles from "./demo-session.module.css";
 
 const DemoSessionContext = createContext({ loggedIn: false, login: () => {}, logout: () => {} });
 
@@ -44,7 +46,10 @@ export function DemoAccounts() {
   return (
     <DemoGate>
       <PageContainer centered width="wide">
-        <AccountsList userId={DEMO_USER_ID} />
+        <div className={styles.content}>
+          <AccountsList userId={DEMO_USER_ID} />
+          <PaymentTriggersLink />
+        </div>
       </PageContainer>
     </DemoGate>
   );

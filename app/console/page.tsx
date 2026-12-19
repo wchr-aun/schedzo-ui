@@ -1,5 +1,6 @@
 import {LoginButton} from "@/components/auth/login-button/login-button";
 import {AccountsList} from "@/components/accounts/accounts-list/accounts-list";
+import {PaymentTriggersLink} from "@/components/payment-triggers/payment-triggers-link/payment-triggers-link";
 import {PageContainer} from "@/components/layout/page-container/page-container";
 import {getUserId} from "@/lib/auth/session.server";
 import {cookies} from "next/headers";
@@ -18,6 +19,7 @@ export default async function ConsolePage() {
       {isLoggedIn ? (
         <div className={styles.loggedInContent}>
           <AccountsList userId={userId} />
+          <PaymentTriggersLink />
         </div>
       ) : !loginUrl ? (
         <p className={styles.status}>Login is not configured.</p>

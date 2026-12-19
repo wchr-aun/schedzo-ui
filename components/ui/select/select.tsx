@@ -15,7 +15,8 @@ type SelectProps<Value extends string> = {
   name: string;
   onChange: (value: Value) => void;
   options: readonly SelectOption<Value>[];
-  value: Value;
+  placeholder?: string;
+  value: Value | "";
 };
 
 export function Select<Value extends string>({
@@ -24,6 +25,7 @@ export function Select<Value extends string>({
   name,
   onChange,
   options,
+  placeholder,
   value,
 }: SelectProps<Value>) {
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -43,7 +45,7 @@ export function Select<Value extends string>({
         id={id}
         panelLabel={`${label} options`}
         panelRole="listbox"
-        primaryText={selectedOption?.label ?? value}
+        primaryText={selectedOption?.label ?? (placeholder || value)}
       >
         {(close) =>
           options.map((option, index) => {
@@ -52,7 +54,7 @@ export function Select<Value extends string>({
             return (
               <button
                 aria-selected={isSelected}
-                autoFocus={isSelected}
+                autoFocus={isSelected || (!selectedOption && index === 0)}
                 className={`${styles.option} ${
                   isSelected ? styles.selected : ""
                 }`}

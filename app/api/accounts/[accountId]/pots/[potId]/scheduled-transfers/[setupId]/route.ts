@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { fetchAuthenticatedBackend, getBackendBaseUrl } from "@/lib/auth/backend-fetch.server";
 import { isSameOriginMutation } from "@/lib/auth/csrf.server";
-import { readScheduleRequest } from "@/lib/scheduled-transfers/request.server";
+import { readJsonRequest } from "@/lib/http/json-request.server";
 import { getScheduledTransferUpdate, isScheduledTransfer } from "@/lib/scheduled-transfers/validation";
 
 type RouteContext = {
@@ -58,7 +58,7 @@ async function mutateTransfer(request: Request, context: RouteContext, method: "
   const headers = new Headers({ Accept: "application/json" });
   let body: string | undefined;
   if (editing) {
-    const parsed = await readScheduleRequest(request);
+    const parsed = await readJsonRequest(request);
     if ("error" in parsed) return apiError({ error: parsed.error }, { status: parsed.status });
     const update = getScheduledTransferUpdate(parsed.payload);
     if (!update) return apiError({ error: "invalid_transfer_update" }, { status: 400 });

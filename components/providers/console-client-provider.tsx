@@ -5,6 +5,7 @@ import { createContext, useContext } from "react";
 import { fetchAccounts, fetchBalance } from "@/lib/accounts/client";
 import { fetchPots } from "@/lib/pots/client";
 import { fetchScheduledTransfers } from "@/lib/scheduled-transfers/client";
+import { fetchPaymentTriggerExecutions, fetchPaymentTriggers } from "@/lib/payment-triggers/client";
 import { request } from "@/lib/errors/request";
 
 const backendClient = {
@@ -13,6 +14,8 @@ const backendClient = {
   fetchBalance,
   fetchPots,
   fetchScheduledTransfers,
+  fetchPaymentTriggers,
+  fetchPaymentTriggerExecutions,
   request,
 };
 
